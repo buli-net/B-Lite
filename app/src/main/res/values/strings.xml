@@ -2729,9 +2729,9 @@ Final balance: %9$s</string>
     <string name="nfc_desfire_auth_expired">The pending authentication request expired. Enter the key again and re-tap the same card within 30 seconds.</string>
     <string name="nfc_desfire_auth_wrong_tag">The tapped card does not match the card selected for authentication. The pending key was cleared.</string>
     <string name="nfc_desfire_auth_bad_key_format">Enter exactly 32 hexadecimal characters for an AES-128 key.</string>
-    <string name="nfc_desfire_auth_bad_key_number">The key number is outside the selected application's reported key range.</string>
+    <string name="nfc_desfire_auth_bad_key_number">The key number is outside the reported key range for the selected application.</string>
     <string name="nfc_desfire_auth_no_application">The selected application could not be selected. Verify the card and application AID.</string>
-    <string name="nfc_desfire_auth_settings_unavailable">The selected application's key settings could not be read, so the key type cannot be verified.</string>
+    <string name="nfc_desfire_auth_settings_unavailable">Key settings for the selected application could not be read, so the key type cannot be verified.</string>
     <string name="nfc_desfire_auth_key_type_unsupported">The selected application does not report AES keys. This step currently supports AES-128 only.</string>
     <string name="nfc_desfire_auth_rejected">DESFire rejected the AES authentication. Check the key, key number and any key diversification.</string>
     <string name="nfc_desfire_auth_bad_response">The card returned an invalid authentication response. No authentication was accepted.</string>
