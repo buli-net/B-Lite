@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/nfc_ntag424_sdm_dialog_help"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/nfc_ntag424_sdm_replay_warning"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="12sp" />
+
+    <EditText
+        android:id="@+id/nfc_ntag424_sdm_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:hint="@string/nfc_ntag424_sdm_url_hint"
+        android:inputType="textUri|textNoSuggestions"
+        android:maxLines="3"
+        android:minLines="2"
+        android:saveEnabled="false" />
+
+    <EditText
+        android:id="@+id/nfc_ntag424_sdm_meta_key"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:hint="@string/nfc_ntag424_sdm_meta_key_hint"
+        android:inputType="textVisiblePassword|textNoSuggestions"
+        android:maxLength="32"
+        android:singleLine="true"
+        android:saveEnabled="false" />
+
+    <EditText
+        android:id="@+id/nfc_ntag424_sdm_file_key"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:hint="@string/nfc_ntag424_sdm_file_key_hint"
+        android:inputType="textVisiblePassword|textNoSuggestions"
+        android:maxLength="32"
+        android:singleLine="true"
+        android:saveEnabled="false" />
+</LinearLayout>
