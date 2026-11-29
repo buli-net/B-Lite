@@ -1,0 +1,1519 @@
+package wallet.nfc;
+
+import android.nfc.Tag;
+import android.nfc.tech.IsoDep;
+import android.nfc.tech.MifareClassic;
+import android.nfc.tech.NfcA;
+
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * Bounded MIFARE DESFire / MIFARE Plus discovery and DESFire AES authentication.
+ *
+ * EV1 performs AES mutual authentication. EV2/EV3 perform EV2First, verify MAC-protected
+ * file settings, and can read bounded Standard/Backup Data Files and Linear/Cyclic Record
+ * Files in CommMode.MAC or CommMode.Full during the same ISO-DEP session. Session keys are
+ * never retained after
+ * the tap. This class never changes keys, writes data, or changes application/file settings.
+ */
+final class MifareAdvancedReader {
+    private static final int FAMILY_DESFIRE = 0x1;
+    private static final int FAMILY_PLUS = 0x2;
+    private static final int FAMILY_DESFIRE_LIGHT = 0x8;
+    private static final int MAX_CHAIN_FRAMES = 8;
+    private static final int MAX_APPLICATIONS = 32;
+    private static final int MAX_FILES_PER_APPLICATION = 32;
+    private static final int MAX_DESFIRE_READ_BYTES = 1024;
+    private static final int DESFIRE_READ_CHUNK_BYTES = 128;
+    private static final int MAX_READ_CHAIN_FRAMES = 20;
+    private static final long MAX_DISCOVERY_MILLIS = 8500L;
+    private static final int ISO_DEP_TIMEOUT_MS = 1200;
+
+    private static final int INS_GET_VERSION = 0x60;
+    private static final int INS_ADDITIONAL_FRAME = 0xAF;
+    private static final int INS_SELECT_APPLICATION = 0x5A;
+    private static final int INS_GET_APPLICATION_IDS = 0x6A;
+    private static final int INS_GET_KEY_SETTINGS = 0x45;
+    private static final int INS_GET_FILE_IDS = 0x6F;
+    private static final int INS_GET_FILE_SETTINGS = 0xF5;
+    private static final int INS_AUTHENTICATE_AES = 0xAA;
+    private static final int INS_AUTHENTICATE_EV2_FIRST = 0x71;
+    // ISO/IEC 7816-4 wrapped DESFire command codes (not native command codes).
+    private static final int INS_READ_DATA = 0xAD;
+    private static final int INS_READ_RECORDS = 0xAB;
+    private static final int INS_GET_VALUE = 0x6C;
+
+    static final class Result {
+        static final int FAMILY_DESFIRE = 1;
+        static final int FAMILY_DESFIRE_LIGHT = 2;
+        static final int FAMILY_PLUS = 3;
+
+        final int family;
+        final byte[] version;
+        final List<Application> applications = new ArrayList<>();
+        byte[] piccKeySettings;
+        int piccKeySettingsStatus = -1;
+        boolean versionConfirmed = true;
+        boolean catalogSupported;
+        boolean applicationListAvailable;
+        boolean applicationListMalformed;
+        boolean applicationsTruncated;
+        boolean discoveryTimedOut;
+        boolean discoveryInterrupted;
+        int applicationListStatus = -1;
+        int reportedApplicationCount;
+
+        Result(int family, byte[] version) {
+            this.family = family;
+            this.version = version == null ? new byte[0] : version.clone();
+        }
+    }
+
+    static final class Application {
+        final byte[] aid;
+        byte[] keySettings;
+        int keySettingsStatus = -1;
+        boolean fileListAvailable;
+        boolean fileListMalformed;
+        boolean filesTruncated;
+        int fileListStatus = -1;
+        int reportedFileCount;
+        int fileSettingsUnavailableCount;
+        int firstFileSettingsStatus = -1;
+        final List<FileInfo> files = new ArrayList<>();
+        final List<Integer> fileIds = new ArrayList<>();
+
+        Application(byte[] aid) { this.aid = aid.clone(); }
+    }
+
+    static final class FileInfo {
+        final int fileId;
+        final byte[] settings;
+        final int fileType;
+        final int communication;
+        final int readWriteAccess;
+        final int changeAccess;
+        final int readAccess;
+        final int writeAccess;
+        final long dataSize;
+        final long recordSize;
+        final long maxRecords;
+        final long currentRecords;
+        final long lowerLimit;
+        final long upperLimit;
+        final long limitedCreditValue;
+        final boolean limitedCreditEnabled;
+        final boolean freeGetValueAllowed;
+
+        FileInfo(int fileId, byte[] settings) {
+            this.fileId = fileId;
+            this.settings = settings.clone();
+            fileType = settings.length > 0 ? settings[0] & 0xFF : -1;
+            communication = settings.length > 1 ? settings[1] & 0x03 : -1;
+            readWriteAccess = settings.length > 2 ? (settings[2] >>> 4) & 0x0F : -1;
+            changeAccess = settings.length > 2 ? settings[2] & 0x0F : -1;
+            readAccess = settings.length > 3 ? (settings[3] >>> 4) & 0x0F : -1;
+            writeAccess = settings.length > 3 ? settings[3] & 0x0F : -1;
+            dataSize = fileType == 0 || fileType == 1
+                    ? littleEndian24(settings, 4) : -1;
+            recordSize = fileType == 3 || fileType == 4
+                    ? littleEndian24(settings, 4) : -1;
+            maxRecords = fileType == 3 || fileType == 4
+                    ? littleEndian24(settings, 7) : -1;
+            currentRecords = fileType == 3 || fileType == 4
+                    ? littleEndian24(settings, 10) : -1;
+            lowerLimit = fileType == 2 ? littleEndianSigned32(settings, 4) : Long.MIN_VALUE;
+            upperLimit = fileType == 2 ? littleEndianSigned32(settings, 8) : Long.MIN_VALUE;
+            limitedCreditValue = fileType == 2 ? littleEndianSigned32(settings, 12) : Long.MIN_VALUE;
+            int valueOptions = fileType == 2 && settings.length > 16 ? settings[16] & 0xFF : 0;
+            limitedCreditEnabled = fileType == 2 && (valueOptions & 0x01) != 0;
+            freeGetValueAllowed = fileType == 2 && (valueOptions & 0x02) != 0;
+        }
+    }
+
+    static final class AuthenticationResult {
+        static final int SUCCESS = 0;
+        static final int UNSUPPORTED_TAG = 1;
+        static final int APP_SELECT_FAILED = 2;
+        static final int KEY_SETTINGS_UNAVAILABLE = 3;
+        static final int UNSUPPORTED_KEY_TYPE = 4;
+        static final int INVALID_KEY_NUMBER = 5;
+        static final int AUTHENTICATION_REJECTED = 6;
+        static final int CARD_RESPONSE_INVALID = 7;
+        static final int COMMUNICATION_FAILED = 8;
+        static final int AUTHENTICATED_NO_FILE = 9;
+        static final int SECURE_MESSAGING_FAILED = 10;
+        static final int FILE_READ_FAILED = 11;
+
+        final int code;
+        final int statusWord;
+        final int hardwareVersion;
+        final boolean ev2First;
+        final boolean secureMessagingVerified;
+        final int verifiedFileId;
+        final boolean fileDataRead;
+        final boolean fileDataTruncated;
+        final long fileSize;
+        final int communicationMode;
+        final boolean recordFile;
+        final long recordSize;
+        final long recordsRead;
+        final long totalRecords;
+        final boolean valueFile;
+        final long value;
+        final long valueLowerLimit;
+        final long valueUpperLimit;
+        final long valueLimitedCredit;
+        final boolean valueLimitedCreditEnabled;
+        final boolean valueFreeGetValueAllowed;
+        byte[] fileData;
+
+        AuthenticationResult(int code, int statusWord, int hardwareVersion) {
+            this(code, statusWord, hardwareVersion, false, false, -1);
+        }
+
+        AuthenticationResult(int code, int statusWord, int hardwareVersion,
+                             boolean ev2First, boolean secureMessagingVerified, int verifiedFileId) {
+            this(code, statusWord, hardwareVersion, ev2First, secureMessagingVerified,
+                    verifiedFileId, null, 0L, -1, false);
+        }
+
+        AuthenticationResult(int code, int statusWord, int hardwareVersion,
+                             boolean ev2First, boolean secureMessagingVerified, int verifiedFileId,
+                             byte[] fileData, long fileSize, int communicationMode,
+                             boolean fileDataTruncated) {
+            this(code, statusWord, hardwareVersion, ev2First, secureMessagingVerified,
+                    verifiedFileId, fileData, fileSize, communicationMode, fileDataTruncated,
+                    false, 0L, 0L, 0L, false, 0L, Long.MIN_VALUE, Long.MIN_VALUE,
+                    Long.MIN_VALUE, false, false);
+        }
+
+        AuthenticationResult(int code, int statusWord, int hardwareVersion,
+                             boolean ev2First, boolean secureMessagingVerified, int verifiedFileId,
+                             byte[] fileData, long fileSize, int communicationMode,
+                             boolean fileDataTruncated, boolean recordFile,
+                             long recordSize, long recordsRead, long totalRecords) {
+            this(code, statusWord, hardwareVersion, ev2First, secureMessagingVerified,
+                    verifiedFileId, fileData, fileSize, communicationMode, fileDataTruncated,
+                    recordFile, recordSize, recordsRead, totalRecords,
+                    false, 0L, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, false, false);
+        }
+
+        AuthenticationResult(int code, int statusWord, int hardwareVersion,
+                             boolean ev2First, boolean secureMessagingVerified, int verifiedFileId,
+                             byte[] fileData, long fileSize, int communicationMode,
+                             boolean fileDataTruncated, boolean recordFile,
+                             long recordSize, long recordsRead, long totalRecords,
+                             boolean valueFile, long value, long valueLowerLimit,
+                             long valueUpperLimit, long valueLimitedCredit,
+                             boolean valueLimitedCreditEnabled, boolean valueFreeGetValueAllowed) {
+            this.code = code;
+            this.statusWord = statusWord;
+            this.hardwareVersion = hardwareVersion;
+            this.ev2First = ev2First;
+            this.secureMessagingVerified = secureMessagingVerified;
+            this.verifiedFileId = verifiedFileId;
+            this.fileData = fileData == null ? null : fileData.clone();
+            this.fileDataRead = fileData != null;
+            this.fileDataTruncated = fileDataTruncated;
+            this.fileSize = fileSize;
+            this.communicationMode = communicationMode;
+            this.recordFile = recordFile;
+            this.recordSize = recordSize;
+            this.recordsRead = recordsRead;
+            this.totalRecords = totalRecords;
+            this.valueFile = valueFile;
+            this.value = value;
+            this.valueLowerLimit = valueLowerLimit;
+            this.valueUpperLimit = valueUpperLimit;
+            this.valueLimitedCredit = valueLimitedCredit;
+            this.valueLimitedCreditEnabled = valueLimitedCreditEnabled;
+            this.valueFreeGetValueAllowed = valueFreeGetValueAllowed;
+        }
+
+        void clearFileData() { clear(fileData); fileData = null; }
+        boolean isSuccess() { return code == SUCCESS || code == AUTHENTICATED_NO_FILE; }
+    }
+
+    private static final class FileReadOutcome {
+        final byte[] data;
+        final int status;
+        final boolean success;
+        final boolean integrityFailure;
+        FileReadOutcome(byte[] data, int status, boolean success, boolean integrityFailure) {
+            this.data = data;
+            this.status = status;
+            this.success = success;
+            this.integrityFailure = integrityFailure;
+        }
+    }
+
+    private static final class Response {
+        final byte[] data;
+        final int status;
+        Response(byte[] data, int status) { this.data = data; this.status = status; }
+    }
+
+    private static final class Chained {
+        final byte[] data;
+        final int status;
+        final boolean complete;
+        Chained(byte[] data, int status, boolean complete) {
+            this.data = data; this.status = status; this.complete = complete;
+        }
+    }
+
+    private MifareAdvancedReader() { }
+
+    /**
+     * Discover a DESFire-family or MIFARE Plus product. ISO-DEP tags are queried only after
+     * the caller has established that the standard EMV PPSE directory did not identify a
+     * payment application. Native NFC-A GetVersion is used only when Android explicitly
+     * reports MIFARE Plus, never for an arbitrary NFC-A tag.
+     */
+    static Result inspect(Tag tag, boolean hasEmvApplication) {
+        if (tag == null || hasEmvApplication) return null;
+        IsoDep isoDep = IsoDep.get(tag);
+        if (isoDep != null) return inspectIsoDep(isoDep);
+
+        MifareClassic classic = MifareClassic.get(tag);
+        if (classic == null || classic.getType() != MifareClassic.TYPE_PLUS) return null;
+        return inspectNativePlus(tag);
+    }
+
+    private static Result inspectIsoDep(IsoDep isoDep) {
+        boolean connected = false;
+        Result result = null;
+        long deadlineNanos = System.nanoTime() + MAX_DISCOVERY_MILLIS * 1_000_000L;
+        try {
+            isoDep.setTimeout(remainingTimeoutMillis(deadlineNanos));
+            isoDep.connect();
+            connected = true;
+            Chained versionFrames = exchangeChained(isoDep, INS_GET_VERSION, null, 3, deadlineNanos);
+            if (!versionFrames.complete || versionFrames.data.length < 7) return null;
+            int familyCode = versionFrames.data[1] & 0x0F;
+            int family = mapFamily(familyCode);
+            if (family == 0) return null;
+
+            result = new Result(family, versionFrames.data);
+            int hardwareMajor = versionFrames.data[3] & 0xFF;
+            Arrays.fill(versionFrames.data, (byte) 0);
+            if (family == Result.FAMILY_PLUS) return result;
+            // Restrict the directory/file parser to explicitly identified DESFire EV1/EV2/EV3
+            // revisions. Other members of the broad DESFire family (for example DUOX/Light)
+            // are reported by version only until their product-specific profile is verified.
+            result.catalogSupported = family == Result.FAMILY_DESFIRE
+                    && (hardwareMajor == 0x11 || hardwareMajor == 0x22 || hardwareMajor == 0x33);
+            if (!result.catalogSupported) return result;
+
+            // Explicitly select the PICC master application before requesting its directory.
+            Response selectPicc = exchange(isoDep, INS_SELECT_APPLICATION,
+                    new byte[] {0x00, 0x00, 0x00}, deadlineNanos);
+            if (!isSuccess(selectPicc.status)) {
+                result.applicationListStatus = selectPicc.status;
+                return result;
+            }
+            Response piccKeys = exchange(isoDep, INS_GET_KEY_SETTINGS, null, deadlineNanos);
+            result.piccKeySettingsStatus = piccKeys.status;
+            if (isSuccess(piccKeys.status) && piccKeys.data.length >= 2) {
+                result.piccKeySettings = Arrays.copyOf(piccKeys.data, 2);
+            }
+
+            Chained appResponse = exchangeChained(isoDep, INS_GET_APPLICATION_IDS, null, MAX_CHAIN_FRAMES, deadlineNanos);
+            result.applicationListStatus = appResponse.status;
+            result.applicationListAvailable = appResponse.complete;
+            if (!appResponse.complete) return result;
+            if (appResponse.data.length % 3 != 0) result.applicationListMalformed = true;
+
+            int applicationCount = appResponse.data.length / 3;
+            result.reportedApplicationCount = applicationCount;
+            int limit = Math.min(applicationCount, MAX_APPLICATIONS);
+            result.applicationsTruncated = applicationCount > limit;
+            for (int index = 0; index < limit; index++) {
+                if (deadlineExpired(deadlineNanos)) {
+                    result.discoveryTimedOut = true;
+                    result.applicationsTruncated = true;
+                    break;
+                }
+                byte[] aid = Arrays.copyOfRange(appResponse.data, index * 3, index * 3 + 3);
+                try {
+                    Application app = inspectApplication(isoDep, aid, deadlineNanos);
+                    result.applications.add(app);
+                } catch (SocketTimeoutException timeout) {
+                    result.discoveryTimedOut = true;
+                    result.applicationsTruncated = true;
+                    break;
+                } catch (IOException | RuntimeException interrupted) {
+                    result.discoveryInterrupted = true;
+                    result.applicationsTruncated = true;
+                    break;
+                }
+            }
+            // Leave the card at PICC level; no selected application is kept active.
+            if (!deadlineExpired(deadlineNanos)) {
+                try { exchange(isoDep, INS_SELECT_APPLICATION, new byte[] {0x00, 0x00, 0x00}, deadlineNanos); }
+                catch (IOException ignored) { /* The inventory remains valid; leave the session to close. */ }
+            }
+            if (deadlineExpired(deadlineNanos)) result.discoveryTimedOut = true;
+            return result;
+        } catch (SocketTimeoutException timeout) {
+            if (result != null) {
+                result.discoveryTimedOut = true;
+                return result;
+            }
+            return null;
+        } catch (IOException | RuntimeException ignored) {
+            if (result != null) result.discoveryInterrupted = true;
+            return result;
+        } finally {
+            if (connected) try { isoDep.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    private static Application inspectApplication(IsoDep isoDep, byte[] aid, long deadlineNanos) throws IOException {
+        Application app = new Application(aid);
+        Response selected = exchange(isoDep, INS_SELECT_APPLICATION, aid, deadlineNanos);
+        if (!isSuccess(selected.status)) {
+            app.keySettingsStatus = selected.status;
+            app.fileListStatus = selected.status;
+            return app;
+        }
+
+        if (deadlineExpired(deadlineNanos)) return app;
+        Response keySettings = exchange(isoDep, INS_GET_KEY_SETTINGS, null, deadlineNanos);
+        app.keySettingsStatus = keySettings.status;
+        if (isSuccess(keySettings.status) && keySettings.data.length >= 2) {
+            app.keySettings = Arrays.copyOf(keySettings.data, 2);
+        }
+
+        if (deadlineExpired(deadlineNanos)) return app;
+        Chained fileIds = exchangeChained(isoDep, INS_GET_FILE_IDS, null, MAX_CHAIN_FRAMES, deadlineNanos);
+        app.fileListStatus = fileIds.status;
+        app.fileListAvailable = fileIds.complete;
+        if (!fileIds.complete) return app;
+        app.reportedFileCount = fileIds.data.length;
+        int count = Math.min(fileIds.data.length, MAX_FILES_PER_APPLICATION);
+        app.filesTruncated = fileIds.data.length > count;
+        for (int index = 0; index < count; index++) {
+            if (deadlineExpired(deadlineNanos)) {
+                app.filesTruncated = true;
+                break;
+            }
+            int fileId = fileIds.data[index] & 0xFF;
+            app.fileIds.add(fileId);
+            Response settings = exchange(isoDep, INS_GET_FILE_SETTINGS, new byte[] {(byte) fileId}, deadlineNanos);
+            if (isSuccess(settings.status) && settings.data.length >= 4) {
+                app.files.add(new FileInfo(fileId, settings.data));
+            } else {
+                app.fileSettingsUnavailableCount++;
+                if (app.firstFileSettingsStatus < 0 && !isSuccess(settings.status)) {
+                    app.firstFileSettingsStatus = settings.status;
+                }
+            }
+        }
+        if (deadlineExpired(deadlineNanos) && app.files.size() < app.reportedFileCount) {
+            app.filesTruncated = true;
+        }
+        return app;
+    }
+
+    /**
+     * Authenticates one DESFire application using EV1 AuthenticateAES or EV2First,
+     * depending on the detected hardware revision. On EV2/EV3, it proves the session MAC
+     * with GetFileSettings and, for supported Standard/Backup Data Files, reads at most
+     * MAX_DESFIRE_READ_BYTES using CommMode.MAC or CommMode.Full, or reads a Value File
+     * with GetValue. No card data is changed.
+     *
+     * Only a caller-supplied AES-128 key is used. No default keys or retries are attempted.
+     * Key, challenge, transaction and session material are cleared before returning.
+     */
+    static AuthenticationResult authenticateAes(Tag tag, byte[] aid, int keyNumber, byte[] suppliedKey) {
+        return authenticateAes(tag, aid, keyNumber, suppliedKey, -1);
+    }
+
+    static AuthenticationResult authenticateAes(Tag tag, byte[] aid, int keyNumber,
+                                                  byte[] suppliedKey, int fileId) {
+        if (tag == null || aid == null || aid.length != 3 || suppliedKey == null || suppliedKey.length != 16) {
+            return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID, -1, -1);
+        }
+        IsoDep isoDep = IsoDep.get(tag);
+        if (isoDep == null) return new AuthenticationResult(AuthenticationResult.UNSUPPORTED_TAG, -1, -1);
+
+        boolean connected = false;
+        long deadlineNanos = System.nanoTime() + 25_000_000_000L;
+        byte[] key = suppliedKey.clone();
+        byte[] zeroIv = new byte[16];
+        byte[] encryptedRndB = null;
+        byte[] rndB = null;
+        byte[] rndA = new byte[16];
+        byte[] rotatedRndB = null;
+        byte[] challenge = null;
+        byte[] encryptedChallenge = null;
+        byte[] encryptedRndA = null;
+        byte[] verificationIv = null;
+        byte[] rotatedRndA = null;
+        byte[] keySettings = null;
+        try {
+            isoDep.setTimeout(remainingTimeoutMillis(deadlineNanos));
+            isoDep.connect();
+            connected = true;
+
+            Chained version = exchangeChained(isoDep, INS_GET_VERSION, null, 3, deadlineNanos);
+            if (!version.complete || version.data.length < 7
+                    || mapFamily(version.data[1] & 0x0F) != Result.FAMILY_DESFIRE) {
+                return new AuthenticationResult(AuthenticationResult.UNSUPPORTED_TAG, version.status, -1);
+            }
+            int hardwareMajor = version.data[3] & 0xFF;
+            if (hardwareMajor != 0x11 && hardwareMajor != 0x22 && hardwareMajor != 0x33) {
+                return new AuthenticationResult(AuthenticationResult.UNSUPPORTED_TAG, version.status, hardwareMajor);
+            }
+            Arrays.fill(version.data, (byte) 0);
+
+            Response selected = exchange(isoDep, INS_SELECT_APPLICATION, aid, deadlineNanos);
+            if (!isSuccess(selected.status)) {
+                Arrays.fill(selected.data, (byte) 0);
+                return new AuthenticationResult(AuthenticationResult.APP_SELECT_FAILED, selected.status, hardwareMajor);
+            }
+            Arrays.fill(selected.data, (byte) 0);
+
+            Response settingsResponse = exchange(isoDep, INS_GET_KEY_SETTINGS, null, deadlineNanos);
+            if (!isSuccess(settingsResponse.status) || settingsResponse.data.length < 2) {
+                int status = settingsResponse.status;
+                Arrays.fill(settingsResponse.data, (byte) 0);
+                return new AuthenticationResult(AuthenticationResult.KEY_SETTINGS_UNAVAILABLE, status, hardwareMajor);
+            }
+            keySettings = settingsResponse.data;
+            int algorithm = keyAlgorithmCode(keySettings[1] & 0xFF);
+            int keyCount = applicationKeyCount(keySettings[1] & 0xFF);
+            if (algorithm != 2) {
+                return new AuthenticationResult(AuthenticationResult.UNSUPPORTED_KEY_TYPE, settingsResponse.status, hardwareMajor);
+            }
+            if (keyNumber < 0 || keyNumber >= keyCount || keyNumber > 13) {
+                return new AuthenticationResult(AuthenticationResult.INVALID_KEY_NUMBER, settingsResponse.status, hardwareMajor);
+            }
+
+            if (hardwareMajor == 0x22 || hardwareMajor == 0x33) {
+                return authenticateEv2First(isoDep, key, keyNumber, fileId, hardwareMajor, deadlineNanos);
+            }
+
+            Response first = exchange(isoDep, INS_AUTHENTICATE_AES,
+                    new byte[] {(byte) keyNumber}, deadlineNanos);
+            if (first.status != 0x91AF || first.data.length != 16) {
+                int status = first.status;
+                Arrays.fill(first.data, (byte) 0);
+                return new AuthenticationResult(first.status == 0x91AE
+                        ? AuthenticationResult.AUTHENTICATION_REJECTED
+                        : AuthenticationResult.CARD_RESPONSE_INVALID, status, hardwareMajor);
+            }
+            encryptedRndB = first.data;
+            rndB = aesCbc(false, key, zeroIv, encryptedRndB);
+            new SecureRandom().nextBytes(rndA);
+            rotatedRndB = rotateLeftOne(rndB);
+            challenge = new byte[32];
+            System.arraycopy(rndA, 0, challenge, 0, 16);
+            System.arraycopy(rotatedRndB, 0, challenge, 16, 16);
+            encryptedChallenge = aesCbc(true, key, encryptedRndB, challenge);
+
+            Response second = exchange(isoDep, INS_ADDITIONAL_FRAME, encryptedChallenge, deadlineNanos);
+            if (second.status != 0x9100 || second.data.length != 16) {
+                int status = second.status;
+                Arrays.fill(second.data, (byte) 0);
+                return new AuthenticationResult(second.status == 0x91AE
+                        ? AuthenticationResult.AUTHENTICATION_REJECTED
+                        : AuthenticationResult.CARD_RESPONSE_INVALID, status, hardwareMajor);
+            }
+            encryptedRndA = second.data;
+            verificationIv = Arrays.copyOfRange(encryptedChallenge, encryptedChallenge.length - 16,
+                    encryptedChallenge.length);
+            byte[] decryptedRndA = aesCbc(false, key, verificationIv, encryptedRndA);
+            rotatedRndA = rotateLeftOne(rndA);
+            boolean verified = constantTimeEquals(decryptedRndA, rotatedRndA);
+            Arrays.fill(decryptedRndA, (byte) 0);
+            if (!verified) {
+                return new AuthenticationResult(AuthenticationResult.AUTHENTICATION_REJECTED,
+                        second.status, hardwareMajor);
+            }
+
+            return new AuthenticationResult(AuthenticationResult.SUCCESS, second.status, hardwareMajor);
+        } catch (SocketTimeoutException timeout) {
+            return new AuthenticationResult(AuthenticationResult.COMMUNICATION_FAILED, -1, -1);
+        } catch (IOException | GeneralSecurityException | RuntimeException failure) {
+            return new AuthenticationResult(AuthenticationResult.COMMUNICATION_FAILED, -1, -1);
+        } finally {
+            if (connected) try { isoDep.close(); } catch (IOException ignored) { }
+            Arrays.fill(key, (byte) 0);
+            Arrays.fill(zeroIv, (byte) 0);
+            clear(encryptedRndB);
+            clear(rndB);
+            Arrays.fill(rndA, (byte) 0);
+            clear(rotatedRndB);
+            clear(challenge);
+            clear(encryptedChallenge);
+            clear(encryptedRndA);
+            clear(verificationIv);
+            clear(rotatedRndA);
+            clear(keySettings);
+        }
+    }
+
+    private static AuthenticationResult authenticateEv2First(IsoDep isoDep, byte[] key,
+                                                                  int keyNumber, int fileId,
+                                                                  int hardwareMajor, long deadlineNanos) {
+        byte[] zeroIv = new byte[16];
+        byte[] firstCommand = new byte[] {(byte) keyNumber, 0x00}; // LenCap=0: no PCDcap2 supplied.
+        byte[] encryptedRndB = null;
+        byte[] rndB = null;
+        byte[] rndA = new byte[16];
+        byte[] rotatedRndB = null;
+        byte[] challenge = null;
+        byte[] encryptedChallenge = null;
+        byte[] encryptedResponse = null;
+        byte[] plaintextResponse = null;
+        byte[] rotatedRndA = null;
+        byte[] transactionId = null;
+        byte[] sessionEncKey = null;
+        byte[] sessionMacKey = null;
+        byte[] sv1 = null;
+        byte[] sv2 = null;
+        byte[] commandMacInput = null;
+        byte[] commandMacFull = null;
+        byte[] commandData = null;
+        byte[] responseData = null;
+        byte[] responseMacInput = null;
+        byte[] responseMacFull = null;
+        byte[] receivedResponseMac = null;
+        byte[] fileData = null;
+        try {
+            Response first = exchange(isoDep, INS_AUTHENTICATE_EV2_FIRST, firstCommand, deadlineNanos);
+            if (first.status != 0x91AF || first.data.length != 16) {
+                int status = first.status;
+                clear(first.data);
+                return new AuthenticationResult(status == 0x91AE
+                        ? AuthenticationResult.AUTHENTICATION_REJECTED
+                        : AuthenticationResult.CARD_RESPONSE_INVALID, status, hardwareMajor);
+            }
+            encryptedRndB = first.data;
+            rndB = aesCbc(false, key, zeroIv, encryptedRndB);
+            new SecureRandom().nextBytes(rndA);
+            rotatedRndB = rotateLeftOne(rndB);
+            challenge = new byte[32];
+            System.arraycopy(rndA, 0, challenge, 0, 16);
+            System.arraycopy(rotatedRndB, 0, challenge, 16, 16);
+            // EV2First uses a zero IV independently for each authentication cryptogram.
+            encryptedChallenge = aesCbc(true, key, zeroIv, challenge);
+
+            Response second = exchange(isoDep, INS_ADDITIONAL_FRAME, encryptedChallenge, deadlineNanos);
+            if (second.status != 0x9100 || second.data.length != 32) {
+                int status = second.status;
+                clear(second.data);
+                return new AuthenticationResult(status == 0x91AE
+                        ? AuthenticationResult.AUTHENTICATION_REJECTED
+                        : AuthenticationResult.CARD_RESPONSE_INVALID, status, hardwareMajor);
+            }
+            encryptedResponse = second.data;
+            plaintextResponse = aesCbc(false, key, zeroIv, encryptedResponse);
+            transactionId = Arrays.copyOfRange(plaintextResponse, 0, 4);
+            rotatedRndA = rotateLeftOne(rndA);
+            byte[] receivedRotatedRndA = Arrays.copyOfRange(plaintextResponse, 4, 20);
+            boolean challengeVerified = constantTimeEquals(receivedRotatedRndA, rotatedRndA);
+            clear(receivedRotatedRndA);
+            if (!challengeVerified) {
+                return new AuthenticationResult(AuthenticationResult.AUTHENTICATION_REJECTED,
+                        second.status, hardwareMajor);
+            }
+
+            sv1 = deriveEv2SessionVector((byte) 0xA5, (byte) 0x5A, rndA, rndB);
+            sv2 = deriveEv2SessionVector((byte) 0x5A, (byte) 0xA5, rndA, rndB);
+            sessionEncKey = aesCmac(key, sv1);
+            sessionMacKey = aesCmac(key, sv2);
+
+            if (fileId < 0) {
+                return new AuthenticationResult(AuthenticationResult.AUTHENTICATED_NO_FILE,
+                        second.status, hardwareMajor, true, false, -1);
+            }
+            if (fileId > 31) {
+                return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID,
+                        second.status, hardwareMajor, true, false, fileId);
+            }
+
+            // EV2 command MAC: Cmd || CmdCtr(LE=0) || TI || CmdHeader(file number).
+            commandMacInput = new byte[] {
+                    (byte) INS_GET_FILE_SETTINGS, 0x00, 0x00,
+                    transactionId[0], transactionId[1], transactionId[2], transactionId[3],
+                    (byte) fileId
+            };
+            commandMacFull = aesCmac(sessionMacKey, commandMacInput);
+            byte[] commandMacTruncated = truncateEv2Mac(commandMacFull);
+            commandData = new byte[1 + commandMacTruncated.length];
+            commandData[0] = (byte) fileId;
+            System.arraycopy(commandMacTruncated, 0, commandData, 1, commandMacTruncated.length);
+            clear(commandMacTruncated);
+
+            Response settings = exchange(isoDep, INS_GET_FILE_SETTINGS, commandData, deadlineNanos);
+            if (settings.status != 0x9100 || settings.data.length < 15) {
+                int status = settings.status;
+                clear(settings.data);
+                return new AuthenticationResult(AuthenticationResult.SECURE_MESSAGING_FAILED,
+                        status, hardwareMajor, true, false, fileId);
+            }
+            int responsePayloadLength = settings.data.length - 8;
+            responseData = Arrays.copyOfRange(settings.data, 0, responsePayloadLength);
+            receivedResponseMac = Arrays.copyOfRange(settings.data, responsePayloadLength, settings.data.length);
+            clear(settings.data);
+            if (responseData.length < 7) {
+                return new AuthenticationResult(AuthenticationResult.SECURE_MESSAGING_FAILED,
+                        settings.status, hardwareMajor, true, false, fileId);
+            }
+
+            // The command counter advances after a valid command; this response uses CmdCtr=1.
+            responseMacInput = buildEv2ResponseMacInput(settings.status, 1, transactionId, responseData);
+            responseMacFull = aesCmac(sessionMacKey, responseMacInput);
+            byte[] expectedResponseMac = truncateEv2Mac(responseMacFull);
+            boolean macVerified = constantTimeEquals(expectedResponseMac, receivedResponseMac);
+            clear(expectedResponseMac);
+            if (!macVerified) {
+                return new AuthenticationResult(AuthenticationResult.SECURE_MESSAGING_FAILED,
+                        settings.status, hardwareMajor, true, false, fileId);
+            }
+
+            int fileType = responseData[0] & 0xFF;
+            int communicationMode = responseData[1] & 0x03;
+
+            // Standard Data / Backup Data Files.
+            if (fileType == 0 || fileType == 1) {
+                long fileSize = littleEndian24(responseData, 4);
+                if ((communicationMode != 1 && communicationMode != 3) || fileSize <= 0L) {
+                    return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                            hardwareMajor, true, true, fileId, null, Math.max(0L, fileSize),
+                            communicationMode, false);
+                }
+
+                int bytesToRead = (int) Math.min(fileSize, (long) MAX_DESFIRE_READ_BYTES);
+                FileReadOutcome read = readDataFile(isoDep, fileId, bytesToRead, communicationMode,
+                        transactionId, sessionMacKey, sessionEncKey, 1, deadlineNanos);
+                if (!read.success) {
+                    clear(read.data);
+                    int error = read.integrityFailure
+                            ? AuthenticationResult.SECURE_MESSAGING_FAILED
+                            : AuthenticationResult.FILE_READ_FAILED;
+                    return new AuthenticationResult(error, read.status, hardwareMajor,
+                            true, true, fileId, null, fileSize, communicationMode,
+                            fileSize > bytesToRead);
+                }
+                fileData = read.data;
+                return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                        hardwareMajor, true, true, fileId, fileData, fileSize,
+                        communicationMode, fileSize > bytesToRead);
+            }
+
+            // Value Files (0x02) expose one signed 32-bit value. GetValue is read-only;
+            // Credit, Debit and LimitedCredit are deliberately never issued here.
+            if (fileType == 2) {
+                if (responseData.length < 17) {
+                    return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID,
+                            settings.status, hardwareMajor, true, true, fileId);
+                }
+                long lowerLimit = littleEndianSigned32(responseData, 4);
+                long upperLimit = littleEndianSigned32(responseData, 8);
+                long limitedCreditValue = littleEndianSigned32(responseData, 12);
+                boolean limitedCreditEnabled = (responseData[16] & 0x01) != 0;
+                if (lowerLimit > upperLimit) {
+                    return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID,
+                            settings.status, hardwareMajor, true, true, fileId);
+                }
+                if (communicationMode != 1 && communicationMode != 3) {
+                    return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                            hardwareMajor, true, true, fileId, null, 4L,
+                            communicationMode, false, false, 0L, 0L, 0L,
+                            true, Long.MIN_VALUE, lowerLimit, upperLimit, limitedCreditValue,
+                            limitedCreditEnabled, (responseData[16] & 0x02) != 0);
+                }
+
+                FileReadOutcome read = readValueFile(isoDep, fileId, communicationMode,
+                        transactionId, sessionMacKey, sessionEncKey, 1, deadlineNanos);
+                if (!read.success || read.data == null || read.data.length != 4) {
+                    clear(read.data);
+                    int error = read.integrityFailure
+                            ? AuthenticationResult.SECURE_MESSAGING_FAILED
+                            : AuthenticationResult.FILE_READ_FAILED;
+                    return new AuthenticationResult(error, read.status, hardwareMajor,
+                            true, true, fileId);
+                }
+                long currentValue = littleEndianSigned32(read.data, 0);
+                clear(read.data);
+                if (currentValue < lowerLimit || currentValue > upperLimit) {
+                    return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID,
+                            settings.status, hardwareMajor, true, true, fileId);
+                }
+                return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                        hardwareMajor, true, true, fileId, null, 4L,
+                        communicationMode, false, false, 0L, 0L, 0L,
+                        true, currentValue, lowerLimit, upperLimit, limitedCreditValue,
+                        limitedCreditEnabled, (responseData[16] & 0x02) != 0);
+            }
+
+            // Linear Record (0x03) and Cyclic Record (0x04) file settings contain:
+            // RecordSize[3], MaxRecords[3], CurrentRecords[3], all little-endian.
+            if (fileType == 3 || fileType == 4) {
+                if (responseData.length < 13) {
+                    return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID,
+                            settings.status, hardwareMajor, true, true, fileId);
+                }
+                long recordSize = littleEndian24(responseData, 4);
+                long maxRecords = littleEndian24(responseData, 7);
+                long currentRecords = littleEndian24(responseData, 10);
+                if (recordSize <= 0L || maxRecords <= 0L || currentRecords > maxRecords) {
+                    return new AuthenticationResult(AuthenticationResult.CARD_RESPONSE_INVALID,
+                            settings.status, hardwareMajor, true, true, fileId);
+                }
+                long totalFileBytes = recordSize * currentRecords;
+                if ((communicationMode != 1 && communicationMode != 3) || currentRecords == 0L) {
+                    return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                            hardwareMajor, true, true, fileId, null, totalFileBytes,
+                            communicationMode, false, true, recordSize, 0L, currentRecords);
+                }
+
+                long maxRecordsByBytes = MAX_DESFIRE_READ_BYTES / recordSize;
+                long recordsToReadLong = Math.min(currentRecords, maxRecordsByBytes);
+                if (recordsToReadLong <= 0L || recordsToReadLong > 0xFFFFFFL) {
+                    return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                            hardwareMajor, true, true, fileId, null, totalFileBytes,
+                            communicationMode, currentRecords > 0L, true, recordSize, 0L, currentRecords);
+                }
+                int recordsToRead = (int) recordsToReadLong;
+                FileReadOutcome read = readRecordsFile(isoDep, fileId, recordsToRead,
+                        currentRecords, recordSize, communicationMode, transactionId,
+                        sessionMacKey, sessionEncKey, 1, deadlineNanos);
+                if (!read.success) {
+                    clear(read.data);
+                    int error = read.integrityFailure
+                            ? AuthenticationResult.SECURE_MESSAGING_FAILED
+                            : AuthenticationResult.FILE_READ_FAILED;
+                    return new AuthenticationResult(error, read.status, hardwareMajor,
+                            true, true, fileId, null, totalFileBytes, communicationMode,
+                            currentRecords > recordsToRead, true, recordSize, 0L, currentRecords);
+                }
+                fileData = read.data;
+                return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                        hardwareMajor, true, true, fileId, fileData, totalFileBytes,
+                        communicationMode, currentRecords > recordsToRead, true,
+                        recordSize, recordsToRead, currentRecords);
+            }
+
+            return new AuthenticationResult(AuthenticationResult.SUCCESS, settings.status,
+                    hardwareMajor, true, true, fileId, null, 0L, communicationMode, false);
+        } catch (IOException | GeneralSecurityException | RuntimeException failure) {
+            return new AuthenticationResult(AuthenticationResult.COMMUNICATION_FAILED,
+                    -1, hardwareMajor, true, false, fileId);
+        } finally {
+            clear(zeroIv);
+            clear(firstCommand);
+            clear(encryptedRndB);
+            clear(rndB);
+            clear(rndA);
+            clear(rotatedRndB);
+            clear(challenge);
+            clear(encryptedChallenge);
+            clear(encryptedResponse);
+            clear(plaintextResponse);
+            clear(rotatedRndA);
+            clear(transactionId);
+            clear(sessionEncKey);
+            clear(sessionMacKey);
+            clear(sv1);
+            clear(sv2);
+            clear(commandMacInput);
+            clear(commandMacFull);
+            clear(commandData);
+            clear(responseData);
+            clear(responseMacInput);
+            clear(responseMacFull);
+            clear(receivedResponseMac);
+            clear(fileData);
+        }
+    }
+
+    private static FileReadOutcome readDataFile(IsoDep isoDep, int fileId, int bytesToRead,
+                                                int communicationMode, byte[] transactionId,
+                                                byte[] sessionMacKey, byte[] sessionEncKey,
+                                                int initialCommandCounter, long deadlineNanos)
+            throws IOException, GeneralSecurityException {
+        if (fileId < 0 || fileId > 31 || bytesToRead < 0
+                || bytesToRead > MAX_DESFIRE_READ_BYTES
+                || (communicationMode != 1 && communicationMode != 3)
+                || transactionId == null || transactionId.length != 4) {
+            return new FileReadOutcome(null, -1, false, true);
+        }
+        byte[] output = new byte[bytesToRead];
+        int written = 0;
+        int commandCounter = initialCommandCounter;
+        while (written < bytesToRead) {
+            if (commandCounter < 0 || commandCounter >= 0xFFFF) {
+                clear(output);
+                return new FileReadOutcome(null, -1, false, true);
+            }
+            int chunkLength = Math.min(DESFIRE_READ_CHUNK_BYTES, bytesToRead - written);
+            byte[] commandHeader = new byte[7];
+            commandHeader[0] = (byte) fileId;
+            writeLittleEndian24(commandHeader, 1, written);
+            writeLittleEndian24(commandHeader, 4, chunkLength);
+            byte[] commandMacInput = null;
+            byte[] commandMacFull = null;
+            byte[] commandMac = null;
+            byte[] commandData = null;
+            byte[] responsePayload = null;
+            byte[] receivedMac = null;
+            byte[] responseMacInput = null;
+            byte[] responseMacFull = null;
+            byte[] expectedMac = null;
+            byte[] ivInput = null;
+            byte[] responseIv = null;
+            byte[] decrypted = null;
+            byte[] plain = null;
+            try {
+                commandMacInput = buildEv2CommandMacInput(INS_READ_DATA, commandCounter,
+                        transactionId, commandHeader, null);
+                commandMacFull = aesCmac(sessionMacKey, commandMacInput);
+                commandMac = truncateEv2Mac(commandMacFull);
+                commandData = new byte[commandHeader.length + commandMac.length];
+                System.arraycopy(commandHeader, 0, commandData, 0, commandHeader.length);
+                System.arraycopy(commandMac, 0, commandData, commandHeader.length, commandMac.length);
+
+                Chained response = exchangeChained(isoDep, INS_READ_DATA, commandData,
+                        MAX_READ_CHAIN_FRAMES, deadlineNanos);
+                if (!response.complete || response.status != 0x9100) {
+                    clear(response.data);
+                    clear(output);
+                    return new FileReadOutcome(null, response.status, false, false);
+                }
+                if (response.data.length < 8) {
+                    clear(response.data);
+                    clear(output);
+                    return new FileReadOutcome(null, response.status, false, true);
+                }
+                int payloadLength = response.data.length - 8;
+                responsePayload = Arrays.copyOfRange(response.data, 0, payloadLength);
+                receivedMac = Arrays.copyOfRange(response.data, payloadLength, response.data.length);
+                clear(response.data);
+
+                // The response is authenticated with the incremented CmdCtr.
+                int responseCounter = commandCounter + 1;
+                responseMacInput = buildEv2ResponseMacInput(response.status, responseCounter,
+                        transactionId, responsePayload);
+                responseMacFull = aesCmac(sessionMacKey, responseMacInput);
+                expectedMac = truncateEv2Mac(responseMacFull);
+                if (!constantTimeEquals(expectedMac, receivedMac)) {
+                    clear(output);
+                    return new FileReadOutcome(null, response.status, false, true);
+                }
+
+                if (communicationMode == 3) {
+                    // CommMode.Full encrypts response data with an IV derived from the new counter.
+                    ivInput = buildEv2EncryptionIvInput((byte) 0x5A, (byte) 0xA5,
+                            transactionId, responseCounter);
+                    responseIv = aesEcbEncryptBlock(sessionEncKey, ivInput);
+                    decrypted = aesCbc(false, sessionEncKey, responseIv, responsePayload);
+                    plain = removeIso9797Method2Padding(decrypted);
+                    if (plain == null || plain.length != chunkLength) {
+                        clear(output);
+                        return new FileReadOutcome(null, response.status, false, true);
+                    }
+                } else {
+                    if (responsePayload.length != chunkLength) {
+                        clear(output);
+                        return new FileReadOutcome(null, response.status, false, true);
+                    }
+                    plain = responsePayload;
+                }
+                System.arraycopy(plain, 0, output, written, chunkLength);
+                written += chunkLength;
+                commandCounter = responseCounter;
+            } finally {
+                clear(commandHeader);
+                clear(commandMacInput);
+                clear(commandMacFull);
+                clear(commandMac);
+                clear(commandData);
+                clear(responsePayload);
+                clear(receivedMac);
+                clear(responseMacInput);
+                clear(responseMacFull);
+                clear(expectedMac);
+                clear(ivInput);
+                clear(responseIv);
+                clear(decrypted);
+                if (communicationMode == 3) clear(plain);
+            }
+        }
+        return new FileReadOutcome(output, 0x9100, true, false);
+    }
+
+    /**
+     * Reads one DESFire Value File with EV2 Secure Messaging. The four-byte signed value is
+     * returned only after verifying the response MAC. Full mode authenticates the ciphertext
+     * first, then decrypts and validates ISO/IEC 7816 method-2 padding.
+     */
+    private static FileReadOutcome readValueFile(IsoDep isoDep, int fileId,
+                                                  int communicationMode,
+                                                  byte[] transactionId, byte[] sessionMacKey,
+                                                  byte[] sessionEncKey, int commandCounter,
+                                                  long deadlineNanos)
+            throws IOException, GeneralSecurityException {
+        if (fileId < 0 || fileId > 31
+                || (communicationMode != 1 && communicationMode != 3)
+                || transactionId == null || transactionId.length != 4
+                || sessionMacKey == null || sessionMacKey.length != 16
+                || (communicationMode == 3 && (sessionEncKey == null || sessionEncKey.length != 16))
+                || commandCounter < 0 || commandCounter >= 0xFFFF) {
+            return new FileReadOutcome(null, -1, false, true);
+        }
+
+        byte[] commandHeader = new byte[] {(byte) fileId};
+        byte[] commandMacInput = null;
+        byte[] commandMacFull = null;
+        byte[] commandMac = null;
+        byte[] commandData = null;
+        byte[] responseData = null;
+        byte[] responsePayload = null;
+        byte[] receivedMac = null;
+        byte[] responseMacInput = null;
+        byte[] responseMacFull = null;
+        byte[] expectedMac = null;
+        byte[] ivInput = null;
+        byte[] responseIv = null;
+        byte[] decrypted = null;
+        byte[] plain = null;
+        try {
+            commandMacInput = buildEv2CommandMacInput(INS_GET_VALUE, commandCounter,
+                    transactionId, commandHeader, null);
+            commandMacFull = aesCmac(sessionMacKey, commandMacInput);
+            commandMac = truncateEv2Mac(commandMacFull);
+            commandData = new byte[commandHeader.length + commandMac.length];
+            System.arraycopy(commandHeader, 0, commandData, 0, commandHeader.length);
+            System.arraycopy(commandMac, 0, commandData, commandHeader.length, commandMac.length);
+
+            Response response = exchange(isoDep, INS_GET_VALUE, commandData, deadlineNanos);
+            if (response.status != 0x9100) {
+                clear(response.data);
+                return new FileReadOutcome(null, response.status, false, false);
+            }
+            responseData = response.data;
+            int expectedPayloadLength = communicationMode == 3 ? 16 : 4;
+            if (responseData.length != expectedPayloadLength + 8) {
+                return new FileReadOutcome(null, response.status, false, true);
+            }
+            responsePayload = Arrays.copyOfRange(responseData, 0, expectedPayloadLength);
+            receivedMac = Arrays.copyOfRange(responseData, expectedPayloadLength, responseData.length);
+            clear(responseData);
+            responseData = null;
+
+            int responseCounter = commandCounter + 1;
+            responseMacInput = buildEv2ResponseMacInput(response.status, responseCounter,
+                    transactionId, responsePayload);
+            responseMacFull = aesCmac(sessionMacKey, responseMacInput);
+            expectedMac = truncateEv2Mac(responseMacFull);
+            if (!constantTimeEquals(expectedMac, receivedMac)) {
+                return new FileReadOutcome(null, response.status, false, true);
+            }
+
+            if (communicationMode == 3) {
+                ivInput = buildEv2EncryptionIvInput((byte) 0x5A, (byte) 0xA5,
+                        transactionId, responseCounter);
+                responseIv = aesEcbEncryptBlock(sessionEncKey, ivInput);
+                decrypted = aesCbc(false, sessionEncKey, responseIv, responsePayload);
+                plain = removeIso9797Method2Padding(decrypted);
+                if (plain == null || plain.length != 4) {
+                    return new FileReadOutcome(null, response.status, false, true);
+                }
+            } else {
+                if (responsePayload.length != 4) {
+                    return new FileReadOutcome(null, response.status, false, true);
+                }
+                plain = responsePayload;
+            }
+            byte[] accepted = Arrays.copyOf(plain, 4);
+            return new FileReadOutcome(accepted, response.status, true, false);
+        } finally {
+            clear(commandHeader);
+            clear(commandMacInput);
+            clear(commandMacFull);
+            clear(commandMac);
+            clear(commandData);
+            clear(responseData);
+            clear(responsePayload);
+            clear(receivedMac);
+            clear(responseMacInput);
+            clear(responseMacFull);
+            clear(expectedMac);
+            clear(ivInput);
+            clear(responseIv);
+            clear(decrypted);
+            if (communicationMode == 3) clear(plain);
+        }
+    }
+
+    /**
+     * Reads the newest bounded set of complete records. RecordNo=0 addresses the latest
+     * record; the card returns the requested set in chronological order. A zero RecordCount
+     * is used when the bounded set includes every current record, as specified by NXP.
+     */
+    private static FileReadOutcome readRecordsFile(IsoDep isoDep, int fileId,
+                                                    int recordsToRead, long totalRecords,
+                                                    long recordSize, int communicationMode,
+                                                    byte[] transactionId, byte[] sessionMacKey,
+                                                    byte[] sessionEncKey, int initialCommandCounter,
+                                                    long deadlineNanos)
+            throws IOException, GeneralSecurityException {
+        long expectedBytesLong = recordSize * (long) recordsToRead;
+        if (fileId < 0 || fileId > 31 || recordsToRead <= 0
+                || recordsToRead > totalRecords || recordSize <= 0L
+                || expectedBytesLong <= 0L || expectedBytesLong > MAX_DESFIRE_READ_BYTES
+                || (communicationMode != 1 && communicationMode != 3)
+                || transactionId == null || transactionId.length != 4
+                || sessionMacKey == null || sessionMacKey.length != 16
+                || (communicationMode == 3 && (sessionEncKey == null || sessionEncKey.length != 16))) {
+            return new FileReadOutcome(null, -1, false, true);
+        }
+        int expectedBytes = (int) expectedBytesLong;
+        int commandCounter = initialCommandCounter;
+        if (commandCounter < 0 || commandCounter >= 0xFFFF) {
+            return new FileReadOutcome(null, -1, false, true);
+        }
+
+        byte[] output = null;
+        byte[] commandHeader = new byte[7];
+        byte[] commandMacInput = null;
+        byte[] commandMacFull = null;
+        byte[] commandMac = null;
+        byte[] commandData = null;
+        byte[] responseData = null;
+        byte[] responsePayload = null;
+        byte[] receivedMac = null;
+        byte[] responseMacInput = null;
+        byte[] responseMacFull = null;
+        byte[] expectedMac = null;
+        byte[] ivInput = null;
+        byte[] responseIv = null;
+        byte[] decrypted = null;
+        byte[] plain = null;
+        try {
+            output = new byte[expectedBytes];
+            commandHeader[0] = (byte) fileId;
+            // RecNo=0 selects the latest record. If the selected set is the complete
+            // current file, RecCount=0 requests all records; otherwise request an explicit
+            // count so the response cannot exceed the 1024-byte safety ceiling.
+            int wireRecordCount = recordsToRead == totalRecords ? 0 : recordsToRead;
+            writeLittleEndian24(commandHeader, 1, 0);
+            writeLittleEndian24(commandHeader, 4, wireRecordCount);
+
+            commandMacInput = buildEv2CommandMacInput(INS_READ_RECORDS, commandCounter,
+                    transactionId, commandHeader, null);
+            commandMacFull = aesCmac(sessionMacKey, commandMacInput);
+            commandMac = truncateEv2Mac(commandMacFull);
+            commandData = new byte[commandHeader.length + commandMac.length];
+            System.arraycopy(commandHeader, 0, commandData, 0, commandHeader.length);
+            System.arraycopy(commandMac, 0, commandData, commandHeader.length, commandMac.length);
+
+            Chained response = exchangeChained(isoDep, INS_READ_RECORDS, commandData,
+                    MAX_READ_CHAIN_FRAMES, deadlineNanos);
+            if (!response.complete || response.status != 0x9100) {
+                clear(response.data);
+                clear(output);
+                output = null;
+                return new FileReadOutcome(null, response.status, false, false);
+            }
+            responseData = response.data;
+            if (responseData.length < 8) {
+                clear(output);
+                output = null;
+                return new FileReadOutcome(null, response.status, false, true);
+            }
+
+            int payloadLength = responseData.length - 8;
+            responsePayload = Arrays.copyOfRange(responseData, 0, payloadLength);
+            receivedMac = Arrays.copyOfRange(responseData, payloadLength, responseData.length);
+            clear(responseData);
+            responseData = null;
+
+            // In CommMode.Full the response MAC covers the encrypted response bytes.
+            int responseCounter = commandCounter + 1;
+            responseMacInput = buildEv2ResponseMacInput(0x9100, responseCounter,
+                    transactionId, responsePayload);
+            responseMacFull = aesCmac(sessionMacKey, responseMacInput);
+            expectedMac = truncateEv2Mac(responseMacFull);
+            if (!constantTimeEquals(expectedMac, receivedMac)) {
+                clear(output);
+                output = null;
+                return new FileReadOutcome(null, 0x9100, false, true);
+            }
+
+            if (communicationMode == 3) {
+                ivInput = buildEv2EncryptionIvInput((byte) 0x5A, (byte) 0xA5,
+                        transactionId, responseCounter);
+                responseIv = aesEcbEncryptBlock(sessionEncKey, ivInput);
+                decrypted = aesCbc(false, sessionEncKey, responseIv, responsePayload);
+                plain = removeIso9797Method2Padding(decrypted);
+                if (plain == null || plain.length != expectedBytes) {
+                    clear(output);
+                    output = null;
+                    return new FileReadOutcome(null, 0x9100, false, true);
+                }
+            } else {
+                if (responsePayload.length != expectedBytes) {
+                    clear(output);
+                    output = null;
+                    return new FileReadOutcome(null, 0x9100, false, true);
+                }
+                plain = responsePayload;
+            }
+
+            System.arraycopy(plain, 0, output, 0, expectedBytes);
+            byte[] accepted = output;
+            output = null;
+            return new FileReadOutcome(accepted, 0x9100, true, false);
+        } finally {
+            clear(output);
+            clear(commandHeader);
+            clear(commandMacInput);
+            clear(commandMacFull);
+            clear(commandMac);
+            clear(commandData);
+            clear(responseData);
+            clear(responsePayload);
+            clear(receivedMac);
+            clear(responseMacInput);
+            clear(responseMacFull);
+            clear(expectedMac);
+            clear(ivInput);
+            clear(responseIv);
+            clear(decrypted);
+            if (communicationMode == 3) clear(plain);
+        }
+    }
+
+    private static byte[] buildEv2CommandMacInput(int command, int counter, byte[] transactionId,
+                                                   byte[] commandHeader, byte[] commandData) {
+        int dataLength = commandData == null ? 0 : commandData.length;
+        byte[] input = new byte[1 + 2 + 4 + commandHeader.length + dataLength];
+        input[0] = (byte) command;
+        input[1] = (byte) counter;
+        input[2] = (byte) (counter >>> 8);
+        System.arraycopy(transactionId, 0, input, 3, 4);
+        System.arraycopy(commandHeader, 0, input, 7, commandHeader.length);
+        if (dataLength > 0) System.arraycopy(commandData, 0, input, 7 + commandHeader.length, dataLength);
+        return input;
+    }
+
+    private static byte[] buildEv2ResponseMacInput(int status, int counter, byte[] transactionId,
+                                                   byte[] responseData) {
+        int dataLength = responseData == null ? 0 : responseData.length;
+        byte[] input = new byte[1 + 2 + 4 + dataLength];
+        input[0] = (byte) (status & 0xFF); // DESFire response code is SW2.
+        input[1] = (byte) counter;
+        input[2] = (byte) (counter >>> 8);
+        System.arraycopy(transactionId, 0, input, 3, 4);
+        if (dataLength > 0) System.arraycopy(responseData, 0, input, 7, dataLength);
+        return input;
+    }
+
+    private static byte[] buildEv2EncryptionIvInput(byte label0, byte label1,
+                                                    byte[] transactionId, int counter) {
+        byte[] input = new byte[16];
+        input[0] = label0;
+        input[1] = label1;
+        System.arraycopy(transactionId, 0, input, 2, 4);
+        input[6] = (byte) counter;
+        input[7] = (byte) (counter >>> 8);
+        return input;
+    }
+
+    private static byte[] removeIso9797Method2Padding(byte[] padded) {
+        if (padded == null || padded.length == 0 || (padded.length & 15) != 0) return null;
+        int index = padded.length - 1;
+        while (index >= 0 && padded[index] == 0) index--;
+        if (index < 0 || (padded[index] & 0xFF) != 0x80) return null;
+        return Arrays.copyOf(padded, index);
+    }
+
+    private static void writeLittleEndian24(byte[] target, int offset, int value) {
+        target[offset] = (byte) value;
+        target[offset + 1] = (byte) (value >>> 8);
+        target[offset + 2] = (byte) (value >>> 16);
+    }
+
+    private static byte[] deriveEv2SessionVector(byte prefix0, byte prefix1, byte[] rndA, byte[] rndB) {
+        byte[] vector = new byte[32];
+        vector[0] = prefix0;
+        vector[1] = prefix1;
+        vector[2] = 0x00;
+        vector[3] = 0x01;
+        vector[4] = 0x00;
+        vector[5] = (byte) 0x80;
+        System.arraycopy(rndA, 0, vector, 6, 2);
+        for (int i = 0; i < 6; i++) vector[8 + i] = (byte) (rndA[2 + i] ^ rndB[i]);
+        System.arraycopy(rndB, 6, vector, 14, 10);
+        System.arraycopy(rndA, 8, vector, 24, 8);
+        return vector;
+    }
+
+    private static byte[] aesCmac(byte[] key, byte[] message) throws GeneralSecurityException {
+        if (key == null || key.length != 16 || message == null) {
+            throw new GeneralSecurityException("Invalid AES-CMAC input");
+        }
+        byte[] zero = new byte[16];
+        byte[] l = aesEcbEncryptBlock(key, zero);
+        byte[] k1 = cmacDouble(l);
+        if ((l[0] & 0x80) != 0) k1[15] ^= (byte) 0x87;
+        byte[] k2 = cmacDouble(k1);
+        if ((k1[0] & 0x80) != 0) k2[15] ^= (byte) 0x87;
+
+        int blockCount = Math.max(1, (message.length + 15) / 16);
+        boolean completeLastBlock = message.length != 0 && (message.length % 16) == 0;
+        byte[] lastBlock = new byte[16];
+        int lastOffset = (blockCount - 1) * 16;
+        int lastLength = message.length - lastOffset;
+        if (lastLength > 0) System.arraycopy(message, lastOffset, lastBlock, 0, lastLength);
+        if (completeLastBlock) {
+            for (int i = 0; i < 16; i++) lastBlock[i] ^= k1[i];
+        } else {
+            lastBlock[lastLength] = (byte) 0x80;
+            for (int i = 0; i < 16; i++) lastBlock[i] ^= k2[i];
+        }
+
+        byte[] state = new byte[16];
+        byte[] block = new byte[16];
+        byte[] encrypted = null;
+        try {
+            for (int index = 0; index < blockCount - 1; index++) {
+                for (int j = 0; j < 16; j++) block[j] = (byte) (state[j] ^ message[index * 16 + j]);
+                encrypted = aesEcbEncryptBlock(key, block);
+                System.arraycopy(encrypted, 0, state, 0, 16);
+                clear(encrypted);
+                encrypted = null;
+            }
+            for (int j = 0; j < 16; j++) block[j] = (byte) (state[j] ^ lastBlock[j]);
+            return aesEcbEncryptBlock(key, block);
+        } finally {
+            clear(zero);
+            clear(l);
+            clear(k1);
+            clear(k2);
+            clear(lastBlock);
+            clear(state);
+            clear(block);
+            clear(encrypted);
+        }
+    }
+
+    private static byte[] aesEcbEncryptBlock(byte[] key, byte[] input) throws GeneralSecurityException {
+        Cipher cipher = Cipher.getInstance("AES/ECB/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
+        return cipher.doFinal(input);
+    }
+
+    private static byte[] cmacDouble(byte[] block) {
+        byte[] result = new byte[16];
+        int carry = 0;
+        for (int i = 15; i >= 0; i--) {
+            int value = block[i] & 0xFF;
+            result[i] = (byte) ((value << 1) | carry);
+            carry = (value >>> 7) & 0x01;
+        }
+        return result;
+    }
+
+    private static byte[] truncateEv2Mac(byte[] fullMac) {
+        byte[] truncated = new byte[8];
+        for (int i = 0; i < 8; i++) truncated[i] = fullMac[i * 2 + 1];
+        return truncated;
+    }
+
+    private static byte[] aesCbc(boolean encrypt, byte[] key, byte[] iv, byte[] input)
+            throws GeneralSecurityException {
+        if (input == null || input.length == 0 || (input.length & 15) != 0 || iv == null || iv.length != 16) {
+            throw new GeneralSecurityException("Invalid AES-CBC block input");
+        }
+        Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
+        cipher.init(encrypt ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE,
+                new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+        return cipher.doFinal(input);
+    }
+
+    private static byte[] rotateLeftOne(byte[] source) {
+        byte[] rotated = new byte[source.length];
+        if (source.length > 1) System.arraycopy(source, 1, rotated, 0, source.length - 1);
+        rotated[rotated.length - 1] = source[0];
+        return rotated;
+    }
+
+    private static boolean constantTimeEquals(byte[] first, byte[] second) {
+        if (first == null || second == null || first.length != second.length) return false;
+        int diff = 0;
+        for (int i = 0; i < first.length; i++) diff |= first[i] ^ second[i];
+        return diff == 0;
+    }
+
+    private static void clear(byte[] value) {
+        if (value != null) Arrays.fill(value, (byte) 0);
+    }
+
+    private static Result inspectNativePlus(Tag tag) {
+        NfcA nfcA = NfcA.get(tag);
+        if (nfcA == null) {
+            Result hinted = new Result(Result.FAMILY_PLUS, new byte[0]);
+            hinted.versionConfirmed = false;
+            return hinted;
+        }
+        boolean connected = false;
+        long deadlineNanos = System.nanoTime() + MAX_DISCOVERY_MILLIS * 1_000_000L;
+        try {
+            nfcA.setTimeout(remainingTimeoutMillis(deadlineNanos));
+            nfcA.connect();
+            connected = true;
+            List<byte[]> frames = new ArrayList<>();
+            nfcA.setTimeout(remainingTimeoutMillis(deadlineNanos));
+            byte[] response = nfcA.transceive(new byte[] {(byte) INS_GET_VERSION});
+            for (int i = 0; i < MAX_CHAIN_FRAMES; i++) {
+                if (response == null || response.length < 2) return null;
+                int status = response[response.length - 1] & 0xFF;
+                frames.add(Arrays.copyOf(response, response.length - 1));
+                if (status == 0x00) break;
+                if (status != 0xAF || i == MAX_CHAIN_FRAMES - 1) return null;
+                nfcA.setTimeout(remainingTimeoutMillis(deadlineNanos));
+                response = nfcA.transceive(new byte[] {(byte) INS_ADDITIONAL_FRAME});
+            }
+            int total = 0;
+            for (byte[] frame : frames) total += frame.length;
+            byte[] version = new byte[total];
+            int position = 0;
+            for (byte[] frame : frames) {
+                System.arraycopy(frame, 0, version, position, frame.length);
+                position += frame.length;
+                Arrays.fill(frame, (byte) 0);
+            }
+            if (version.length < 7 || (version[1] & 0x0F) != FAMILY_PLUS) {
+                Arrays.fill(version, (byte) 0);
+                return null;
+            }
+            Result result = new Result(Result.FAMILY_PLUS, version);
+            Arrays.fill(version, (byte) 0);
+            return result;
+        } catch (IOException | RuntimeException ignored) {
+            Result hinted = new Result(Result.FAMILY_PLUS, new byte[0]);
+            hinted.versionConfirmed = false;
+            return hinted;
+        } finally {
+            if (connected) try { nfcA.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    private static Chained exchangeChained(IsoDep isoDep, int command, byte[] data, int maxFrames,
+                                            long deadlineNanos) throws IOException {
+        Response first = exchange(isoDep, command, data, deadlineNanos);
+        if (first.status != 0x91AF && first.status != 0x9100) {
+            return new Chained(first.data, first.status, false);
+        }
+        byte[] aggregate = first.data;
+        int status = first.status;
+        int frames = 1;
+        while (status == 0x91AF && frames < maxFrames) {
+            Response next = exchange(isoDep, INS_ADDITIONAL_FRAME, null, deadlineNanos);
+            aggregate = concat(aggregate, next.data);
+            status = next.status;
+            frames++;
+            if (status != 0x91AF && status != 0x9100) break;
+        }
+        boolean complete = status == 0x9100;
+        return new Chained(aggregate, status, complete);
+    }
+
+    private static Response exchange(IsoDep isoDep, int command, byte[] data, long deadlineNanos) throws IOException {
+        isoDep.setTimeout(remainingTimeoutMillis(deadlineNanos));
+        int length = data == null ? 0 : data.length;
+        // Case-2 wrapped APDU has a single Le byte; data commands have Lc + data + Le.
+        byte[] apdu = length == 0 ? new byte[5] : new byte[6 + length];
+        apdu[0] = (byte) 0x90;
+        apdu[1] = (byte) command;
+        apdu[2] = 0;
+        apdu[3] = 0;
+        if (length == 0) {
+            apdu[4] = 0;
+        } else {
+            apdu[4] = (byte) length;
+            System.arraycopy(data, 0, apdu, 5, length);
+            apdu[5 + length] = 0;
+        }
+        byte[] raw = isoDep.transceive(apdu);
+        Arrays.fill(apdu, (byte) 0);
+        if (raw == null || raw.length < 2) return new Response(new byte[0], -1);
+        int status = ((raw[raw.length - 2] & 0xFF) << 8) | (raw[raw.length - 1] & 0xFF);
+        byte[] payload = Arrays.copyOf(raw, raw.length - 2);
+        Arrays.fill(raw, (byte) 0);
+        return new Response(payload, status);
+    }
+
+    private static int mapFamily(int code) {
+        if (code == FAMILY_DESFIRE) return Result.FAMILY_DESFIRE;
+        if (code == FAMILY_PLUS) return Result.FAMILY_PLUS;
+        if (code == FAMILY_DESFIRE_LIGHT) return Result.FAMILY_DESFIRE_LIGHT;
+        return 0;
+    }
+
+    private static boolean isSuccess(int status) { return status == 0x9100; }
+
+    private static boolean deadlineExpired(long deadlineNanos) {
+        return System.nanoTime() >= deadlineNanos;
+    }
+
+    private static int remainingTimeoutMillis(long deadlineNanos) throws SocketTimeoutException {
+        long remainingNanos = deadlineNanos - System.nanoTime();
+        if (remainingNanos <= 0) throw new SocketTimeoutException("MIFARE discovery deadline reached");
+        long remainingMillis = (remainingNanos + 999_999L) / 1_000_000L;
+        return (int) Math.max(1L, Math.min((long) ISO_DEP_TIMEOUT_MS, remainingMillis));
+    }
+
+    /** Decode MaxNoOfKeys crypto type from bits 7..6; bits 3..0 carry the app key count. */
+    static int keyAlgorithmCode(int maxNoOfKeys) {
+        switch (maxNoOfKeys & 0xC0) {
+            case 0x00: return 0; // DES / 2K3DES
+            case 0x40: return 1; // 3K3DES
+            case 0x80: return 2; // AES-128
+            default: return -1; // Reserved encoding
+        }
+    }
+
+    static int applicationKeyCount(int maxNoOfKeys) {
+        return maxNoOfKeys & 0x0F;
+    }
+
+    private static byte[] concat(byte[] first, byte[] second) {
+        byte[] a = first == null ? new byte[0] : first;
+        byte[] b = second == null ? new byte[0] : second;
+        byte[] joined = Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, joined, a.length, b.length);
+        Arrays.fill(a, (byte) 0);
+        Arrays.fill(b, (byte) 0);
+        return joined;
+    }
+
+    private static long littleEndian24(byte[] bytes, int offset) {
+        if (bytes == null || offset < 0 || offset + 2 >= bytes.length) return -1;
+        return (bytes[offset] & 0xFFL) | ((bytes[offset + 1] & 0xFFL) << 8)
+                | ((bytes[offset + 2] & 0xFFL) << 16);
+    }
+
+    private static long littleEndianSigned32(byte[] bytes, int offset) {
+        if (bytes == null || offset < 0 || offset + 3 >= bytes.length) return Long.MIN_VALUE;
+        return (bytes[offset] & 0xFFL) | ((bytes[offset + 1] & 0xFFL) << 8)
+                | ((bytes[offset + 2] & 0xFFL) << 16) | ((long) bytes[offset + 3] << 24);
+    }
+}
