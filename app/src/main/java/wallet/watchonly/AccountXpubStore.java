@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.HashMap;
 
 import wallet.core.WalletAddressType;
 import wallet.main.R;
