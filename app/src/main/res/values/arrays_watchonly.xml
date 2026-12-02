@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Watch-only account public keys: address/script format choices for xpub/tpub imports. -->
+    <string-array name="account_xpub_formats">
+        <item>@string/account_xpub_format_legacy</item>
+        <item>@string/account_xpub_format_nested_segwit</item>
+        <item>@string/account_xpub_format_native_segwit</item>
+    </string-array>
+
+</resources>
