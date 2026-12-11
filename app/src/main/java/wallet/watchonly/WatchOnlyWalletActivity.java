@@ -62,6 +62,10 @@ import wallet.transaction.TransactionMapper;
 import wallet.transaction.TransactionDetailActivity;
 
 public final class WatchOnlyWalletActivity extends BaseActivity {
+    // Declared before ActivityResultLaunchers because their field-initializer callbacks
+    // reference this input (Java rejects a forward reference here).
+    private EditText accountXpubInput;
+
     private final ActivityResultLauncher<ScanOptions> barcodeLauncher =
             registerForActivityResult(new ScanContract(), result -> {
                 if (!TextUtils.isEmpty(result.getContents())) {
@@ -87,7 +91,6 @@ public final class WatchOnlyWalletActivity extends BaseActivity {
     private Button accountXpubTransactionsMoreButton;
     private LinearLayout watchedAddressList;
     private TextView watchedBalanceSummary;
-    private EditText accountXpubInput;
     private Spinner accountXpubFormat;
     private Spinner accountXpubAddressCountSpinner;
     private EditText accountXpubCustomAddressCountInput;
