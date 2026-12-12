@@ -448,7 +448,7 @@ public final class ForwardingBackupBundle {
             ArcadeGameDataStore.ensureMigrated(context);
             JSONObject games = new JSONObject();
             games.put("storage", createPreferencesSnapshot(context,
-                    ArcadeGameDataStore.PREFERENCES_NAME, ArcadeGameDataStore::isBackupKey));
+                    ArcadeGameDataStore.PREFERENCES_NAME, ArcadeGameDataStore::isValidBackupKey));
             categories.put("games", games);
         }
         if (options.appSettings) {
