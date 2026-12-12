@@ -6,8 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.LinearGradient;
-import android.graphics.Shader;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -74,14 +72,16 @@ public final class GardenPlantView extends View {
         primaryTextColor = resolveColor(android.R.attr.textColorPrimary, Color.BLACK);
         secondaryTextColor = resolveColor(android.R.attr.textColorSecondary, primaryTextColor);
         accentColor = resolveColor(androidx.appcompat.R.attr.colorAccent, secondaryTextColor);
-        // Botanical illustration palette: stable across Light/Dark themes so the
-        // plant remains recognizably green and the Bát Nhã bud keeps its gold V.
-        leafDarkColor = Color.rgb(18, 83, 39);
-        leafLightColor = Color.rgb(105, 190, 66);
-        leafDetailColor = Color.rgb(38, 119, 48);
-        soilColor = Color.rgb(126, 91, 48);
-        soilEdgeColor = Color.rgb(75, 57, 35);
-        rootColor = Color.rgb(112, 76, 39);
+        int controlColor = resolveColor(androidx.appcompat.R.attr.colorControlNormal,
+                secondaryTextColor);
+
+        // Use only existing theme roles. The garden does not define its own palette.
+        leafDarkColor = blendColors(scaleColor(accentColor, 0.58f), controlColor, 0.12f);
+        leafLightColor = blendColors(accentColor, primaryTextColor, 0.22f);
+        leafDetailColor = blendColors(accentColor, controlColor, 0.30f);
+        soilColor = blendColors(backgroundColor, secondaryTextColor, 0.17f);
+        soilEdgeColor = blendColors(backgroundColor, secondaryTextColor, 0.29f);
+        rootColor = blendColors(leafDarkColor, soilEdgeColor, 0.20f);
     }
 
     private int resolveColor(int attribute, int fallback) {
@@ -165,7 +165,6 @@ public final class GardenPlantView extends View {
         // Soft contact shadow joins the plant to the ground without a long grey bar.
         oval.set(centerX - halfWidth * 0.78f, groundY + dp(1f),
                 centerX + halfWidth * 0.78f, groundY + dp(31f));
-        paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(withAlpha(soilEdgeColor, 38));
         canvas.drawOval(oval, paint);
@@ -181,12 +180,8 @@ public final class GardenPlantView extends View {
         path.cubicTo(centerX - halfWidth * 0.58f, lower + dp(1f),
                 centerX - halfWidth * 0.90f, groundY + dp(22f), centerX - halfWidth, groundY + dp(9f));
         path.close();
-        paint.setShader(new LinearGradient(centerX, top, centerX, lower,
-                new int[]{Color.rgb(164, 126, 68), soilColor, Color.rgb(83, 61, 34)},
-                null, Shader.TileMode.CLAMP));
-        paint.setColor(withAlpha(soilColor, 230));
+        paint.setColor(withAlpha(soilColor, 210));
         canvas.drawPath(path, paint);
-        paint.setShader(null);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1f));
@@ -227,13 +222,9 @@ public final class GardenPlantView extends View {
 
     private void drawSeed(Canvas canvas, float centerX, float groundY) {
         paint.setStyle(Paint.Style.FILL);
+        paint.setColor(accentColor);
         oval.set(centerX - dp(6f), groundY - dp(9f), centerX + dp(6f), groundY + dp(5f));
-        paint.setShader(new LinearGradient(centerX - dp(4f), groundY - dp(9f),
-                centerX + dp(4f), groundY + dp(5f),
-                new int[]{Color.rgb(196, 151, 75), Color.rgb(112, 72, 34), Color.rgb(53, 42, 27)},
-                null, Shader.TileMode.CLAMP));
         canvas.drawOval(oval, paint);
-        paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1f));
         paint.setColor(withAlpha(leafDarkColor, 180));
@@ -362,13 +353,10 @@ public final class GardenPlantView extends View {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeWidth(width);
-        paint.setShader(new LinearGradient(x0 - width, y0, x0 + width, y1,
-                new int[]{Color.rgb(12, 69, 31), Color.rgb(50, 139, 48), Color.rgb(15, 78, 34)},
-                null, Shader.TileMode.CLAMP));
+        paint.setColor(leafDarkColor);
         canvas.drawPath(path, paint);
-        paint.setShader(null);
-        paint.setStrokeWidth(Math.max(2f, width * 0.18f));
-        paint.setColor(withAlpha(Color.rgb(153, 211, 91), 190));
+        paint.setStrokeWidth(Math.max(2f, width * 0.24f));
+        paint.setColor(withAlpha(leafLightColor, 170));
         canvas.drawPath(path, paint);
         paint.setStyle(Paint.Style.FILL);
     }
@@ -400,11 +388,8 @@ public final class GardenPlantView extends View {
         path.cubicTo(91f, -323f, 52f, -365f, 0f, -390f);
         path.close();
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(-85f, -330f, 85f, -245f,
-                new int[]{Color.rgb(9, 65, 31), Color.rgb(31, 139, 53), Color.rgb(5, 73, 31)},
-                null, Shader.TileMode.CLAMP));
+        paint.setColor(leafDarkColor);
         canvas.drawPath(path, paint);
-        paint.setShader(null);
 
         path.reset();
         path.moveTo(0f, -379f);
@@ -413,31 +398,14 @@ public final class GardenPlantView extends View {
         path.cubicTo(36f, -213f, 70f, -236f, 70f, -274f);
         path.cubicTo(70f, -313f, 39f, -350f, 0f, -379f);
         path.close();
-        paint.setShader(new LinearGradient(-65f, -365f, 65f, -210f,
-                new int[]{Color.rgb(48, 166, 60), Color.rgb(18, 105, 42), Color.rgb(7, 67, 30)},
-                null, Shader.TileMode.CLAMP));
+        paint.setColor(accentColor);
         canvas.drawPath(path, paint);
-        paint.setShader(null);
-
-        // Gold V-shaped inner bract: broad at the rim and tapering to the center.
-        path.reset();
-        path.moveTo(-49f, -344f);
-        path.cubicTo(-42f, -313f, -26f, -267f, 0f, -232f);
-        path.cubicTo(26f, -267f, 42f, -313f, 49f, -344f);
-        path.cubicTo(38f, -311f, 27f, -277f, 0f, -246f);
-        path.cubicTo(-27f, -277f, -38f, -311f, -49f, -344f);
-        path.close();
-        paint.setShader(new LinearGradient(-42f, -340f, 42f, -238f,
-                new int[]{Color.rgb(255, 236, 112), Color.rgb(244, 190, 31), Color.rgb(190, 127, 12)},
-                null, Shader.TileMode.CLAMP));
-        canvas.drawPath(path, paint);
-        paint.setShader(null);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(4.8f);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setColor(withAlpha(Color.rgb(255, 220, 91), 210));
+        paint.setColor(withAlpha(primaryTextColor, 205));
         path.reset();
         path.moveTo(-44f, -345f);
         path.quadTo(-31f, -276f, 0f, -236f);
@@ -469,11 +437,8 @@ public final class GardenPlantView extends View {
         path.quadTo(midX - px, midY - py, startX, startY);
         path.close();
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(startX, startY, endX, endY,
-                new int[]{Color.rgb(20, 105, 42), Color.rgb(104, 190, 66), Color.rgb(24, 103, 39)},
-                null, Shader.TileMode.CLAMP));
+        paint.setColor(accentColor);
         canvas.drawPath(path, paint);
-        paint.setShader(null);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(2.6f);
@@ -506,22 +471,6 @@ public final class GardenPlantView extends View {
         path.quadTo((startX + endX) * 0.5f, (startY + endY) * 0.5f - 4f,
                 endX, endY);
         canvas.drawPath(path, paint);
-        // Fine paired veins branch from the midrib, following the leaf curvature.
-        paint.setStrokeWidth(0.85f);
-        paint.setColor(withAlpha(Color.rgb(190, 226, 117), 145));
-        for (int i = 1; i <= 3; i++) {
-            float t = i / 4f;
-            float x = startX + (endX - startX) * t;
-            float y = startY + (endY - startY) * t;
-            path.reset();
-            path.moveTo(x, y);
-            path.quadTo(x - 9f, y - 8f, x - 17f, y - 12f);
-            canvas.drawPath(path, paint);
-            path.reset();
-            path.moveTo(x, y);
-            path.quadTo(x + 8f, y + 7f, x + 15f, y + 10f);
-            canvas.drawPath(path, paint);
-        }
         paint.setStyle(Paint.Style.FILL);
     }
 
