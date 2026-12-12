@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -18,20 +17,16 @@ import wallet.main.R;
 /**
  * Layered pixel-art garden renderer.
  *
- * The meadow and every plant growth stage are separate PNG resources.  The plant
- * is rendered over the static field and animated with a bitmap mesh. The roots stay
- * anchored while the upper plant flexes; touch adds a brief perspective turn to
- * reveal the side of the mature Bát Nhã bud.
+ * The meadow and every plant growth stage are separate PNG resources. The plant
+ * uses its original Bát Nhã sprite; wind and touch rotate the upper plant gently
+ * around the stem/root junction while the lower roots remain anchored.
  */
 public final class GardenPlantView extends View {
-    private static final int MESH_X = 16;
-    private static final int MESH_Y = 36;
-    private static final float ANCHOR_RATIO = 0.80f;
+    private static final int MESH_X = 12;
+    private static final int MESH_Y = 32;
+    private static final float ANCHOR_RATIO = 0.82f;
 
     private final Paint pixelPaint = new Paint();
-    private final Paint effectPaint = new Paint();
-    private final Paint budDepthPaint = new Paint();
-    private final Path budSidePath = new Path();
     private final RectF backgroundRect = new RectF();
     private final RectF plantRect = new RectF();
     private final float[] meshVertices = new float[(MESH_X + 1) * (MESH_Y + 1) * 2];
@@ -44,7 +39,6 @@ public final class GardenPlantView extends View {
 
     private boolean touchStartedOnGarden;
     private float lastTapX;
-    private float lastTapY;
     private float tapDirection = 1f;
     private long animationStart;
     private long tapAnimationStart;
@@ -74,17 +68,6 @@ public final class GardenPlantView extends View {
         pixelPaint.setAntiAlias(false);
         pixelPaint.setFilterBitmap(false);
         pixelPaint.setDither(false);
-
-        effectPaint.setAntiAlias(false);
-        effectPaint.setFilterBitmap(false);
-        effectPaint.setDither(false);
-        effectPaint.setStyle(Paint.Style.STROKE);
-        effectPaint.setStrokeCap(Paint.Cap.SQUARE);
-
-        budDepthPaint.setAntiAlias(false);
-        budDepthPaint.setFilterBitmap(false);
-        budDepthPaint.setDither(false);
-        budDepthPaint.setStyle(Paint.Style.FILL);
 
         backgroundBitmap = BitmapFactory.decodeResource(
                 getResources(), R.drawable.garden_field_background);
@@ -153,16 +136,13 @@ public final class GardenPlantView extends View {
             touchStartedOnGarden = isInteractivePoint(event.getX(), event.getY());
             if (!touchStartedOnGarden) return false;
             lastTapX = event.getX();
-            lastTapY = event.getY();
         } else if (!touchStartedOnGarden) {
             return false;
         } else if (action == MotionEvent.ACTION_MOVE) {
             lastTapX = event.getX();
-            lastTapY = event.getY();
             if (!isInteractivePoint(event.getX(), event.getY())) cancelLongPress();
         } else if (action == MotionEvent.ACTION_UP) {
             lastTapX = event.getX();
-            lastTapY = event.getY();
         }
 
         boolean handled = super.onTouchEvent(event);
@@ -179,8 +159,9 @@ public final class GardenPlantView extends View {
 
         if (planted && plantBitmap != null && !plantRect.isEmpty()) {
             float margin = dp(18f);
+            float upperPlantBottom = plantRect.top + plantRect.height() * 0.72f;
             return x >= plantRect.left - margin && x <= plantRect.right + margin
-                    && y >= plantRect.top - margin && y <= plantRect.bottom + margin;
+                    && y >= plantRect.top - margin && y <= upperPlantBottom + margin;
         }
 
         // Empty garden: taps and long presses are accepted over the central soil plot.
@@ -188,9 +169,10 @@ public final class GardenPlantView extends View {
                 && y >= height * 0.64f && y <= height * 0.93f;
     }
 
-    /** Rotates the plant briefly in perspective while keeping its roots anchored. */
+    /** Called after a short tap; the top of the plant swings away from the touch. */
     public void playTapEffect() {
-        tapDirection = lastTapX < getWidth() * 0.5f ? -1f : 1f;
+        if (!planted || plantBitmap == null) return;
+        tapDirection = lastTapX < getWidth() * 0.5f ? 1f : -1f;
         tapAnimationStart = SystemClock.uptimeMillis();
         postInvalidateOnAnimation();
     }
@@ -202,7 +184,6 @@ public final class GardenPlantView extends View {
         float height = getHeight();
         if (width <= 0f || height <= 0f) return;
 
-        // The garden field remains static; only the plant sprite is animated.
         if (backgroundBitmap != null) {
             backgroundRect.set(0f, 0f, width, height);
             canvas.drawBitmap(backgroundBitmap, null, backgroundRect, pixelPaint);
@@ -211,95 +192,87 @@ public final class GardenPlantView extends View {
         if (planted && plantBitmap != null) {
             updatePlantBounds();
             long now = SystemClock.uptimeMillis();
-            float wind = (float) Math.sin((now - animationStart) / 2050.0) * dp(1.6f);
-            float tapBend = 0f;
-            float tapYaw = 0f;
+            float windAngle = (float) Math.sin((now - animationStart) / 2100.0) * 0.009f;
+            float tapAngle = 0f;
+            float tapProgress = 1f;
             if (tapAnimationStart > 0L) {
-                float tapProgress = (now - tapAnimationStart) / 920f;
+                tapProgress = (now - tapAnimationStart) / 860f;
                 if (tapProgress < 1f) {
-                    float damped = (float) Math.exp(-3.0f * tapProgress);
-                    float oscillation = (float) Math.sin(tapProgress * Math.PI * 2.0f);
-                    // A short, damped turn gives the bud a visible side profile without
-                    // making the whole plant look as if it were being bent over.
-                    tapBend = tapDirection * dp(9f) * damped * oscillation;
-                    tapYaw = tapDirection * 0.42f * damped * oscillation;
+                    float damped = (float) Math.exp(-3.5f * tapProgress);
+                    float oscillation = (float) Math.sin(tapProgress * Math.PI * 2.15f);
+                    tapAngle = tapDirection * 0.22f * damped * oscillation;
                 } else {
                     tapAnimationStart = 0L;
                 }
             }
 
-            // Mature Bát Nhã buds gently breathe; younger growth stages stay still.
-            float bloomBreath = stage == 5
-                    ? (float) Math.sin((now - animationStart) / 780.0) : 0f;
-            drawBentPlant(canvas, wind + tapBend, bloomBreath, tapYaw);
-            if (tapAnimationStart > 0L) postInvalidateOnAnimation();
-            // Keep the subtle idle wind/breath animation alive without moving the field.
+            // Only the mature bud has a very small breathing pulse. No paint, glow,
+            // replacement petals, or synthetic side patches are drawn over the sprite.
+            float budBreath = stage == 5
+                    ? (float) Math.sin((now - animationStart) / 1050.0) : 0f;
+            drawBentPlant(canvas, windAngle + tapAngle, tapAngle, budBreath);
             postInvalidateOnAnimation();
-        } else if (tapAnimationStart > 0L) {
-            float elapsed = (SystemClock.uptimeMillis() - tapAnimationStart) / 520f;
-            if (elapsed < 1f) {
-                drawTapRipple(canvas, lastTapX, lastTapY, elapsed);
-                postInvalidateOnAnimation();
-            } else {
-                tapAnimationStart = 0L;
-            }
         }
     }
 
     /**
-     * Draws the original sprite through a finer mesh. Yaw compresses the plant in
-     * perspective and slightly offsets the near/far edges; the mature bud turns a
-     * little farther than the stem so its green side sheath becomes visible.
+     * Applies a restrained side-to-side rotation to the original sprite mesh.
+     * The upper leaves, stem and Bát Nhã bud turn together; the root end remains
+     * fixed. The small local bud turn adds depth without painting fake edges.
      */
-    private void drawBentPlant(Canvas canvas, float bendAmount,
-                               float bloomBreath, float yawAngle) {
+    private void drawBentPlant(Canvas canvas, float leanAngle,
+                               float tapAngle, float budBreath) {
         int bitmapWidth = plantBitmap.getWidth();
         int bitmapHeight = plantBitmap.getHeight();
-        float drawScaleX = plantRect.width() / bitmapWidth;
-        float drawScaleY = plantRect.height() / bitmapHeight;
-        float flexBoundary = bitmapHeight * ANCHOR_RATIO;
+        float scaleX = plantRect.width() / bitmapWidth;
+        float scaleY = plantRect.height() / bitmapHeight;
         float centerX = bitmapWidth * 0.5f;
-        float budPivotY = bitmapHeight * 0.175f;
+        float pivotY = bitmapHeight * ANCHOR_RATIO;
+        float flexStart = bitmapHeight * 0.62f;
+        float flexEnd = bitmapHeight * 0.82f;
+        float budPivotY = bitmapHeight * 0.34f;
+        float budEndY = bitmapHeight * 0.40f;
 
         for (int row = 0; row <= MESH_Y; row++) {
             float srcY = bitmapHeight * row / (float) MESH_Y;
-            float flex = Math.max(0f, Math.min(1f, (flexBoundary - srcY) / flexBoundary));
-            float displacement = bendAmount * flex * flex;
-            float bodyRotationWeight = 1f - smoothStep(
-                    bitmapHeight * 0.70f, bitmapHeight * 0.98f, srcY);
-            float verticalBudWeight = 1f - smoothStep(
-                    bitmapHeight * 0.30f, bitmapHeight * 0.39f, srcY);
+            float bodyWeight = 1f - smoothStep(flexStart, flexEnd, srcY);
+            float localAngle = leanAngle * bodyWeight;
+            float cos = (float) Math.cos(localAngle);
+            float sin = (float) Math.sin(localAngle);
+
+            float budWeight = 1f - smoothStep(budPivotY, budEndY, srcY);
+            float budAngle = tapAngle * 0.38f * budWeight;
+            float budCos = (float) Math.cos(budAngle);
+            float budSin = (float) Math.sin(budAngle);
 
             for (int col = 0; col <= MESH_X; col++) {
                 float srcX = bitmapWidth * col / (float) MESH_X;
                 float dx = srcX - centerX;
-                float horizontalBudWeight = 1f - smoothStep(
-                        bitmapWidth * 0.15f, bitmapWidth * 0.235f, Math.abs(dx));
-                float budWeight = verticalBudWeight * horizontalBudWeight;
+                float dy = srcY - pivotY;
 
-                // The stem and leaves turn as one plant. The bud has an additional
-                // yaw component, revealing a little of its side instead of merely
-                // sliding the whole sprite left or right.
-                float localYaw = yawAngle * (0.62f * bodyRotationWeight
-                        + 0.78f * budWeight);
-                float cosYaw = (float) Math.cos(localYaw);
-                float sinYaw = (float) Math.sin(localYaw);
+                // Rotate around the root/stem junction, with a smooth fade through
+                // the lower roots so they remain planted in the soil.
+                float x = centerX + dx * cos - dy * sin;
+                float y = pivotY + dx * sin + dy * cos;
 
-                float adjustedX = centerX + dx * cosYaw;
-                // A tiny depth parallax and vertical skew make the near edge read as
-                // a side surface. They fade out before the leaves and roots.
-                adjustedX += sinYaw * (srcY - budPivotY) * 0.035f * budWeight;
-                float adjustedY = srcY - dx * sinYaw * 0.075f * budWeight;
+                // Give the Bát Nhã bud a tiny extra sideways turn. Existing sprite
+                // shading supplies the side detail; no white or dark overlay is added.
+                float budDx = x - centerX;
+                float budDy = y - budPivotY;
+                float budX = centerX + budDx * budCos - budDy * budSin;
+                float budY = budPivotY + budDx * budSin + budDy * budCos;
+                x += (budX - x) * budWeight;
+                y += (budY - y) * budWeight;
 
-                // Slow open/close pulse, localized to the green bud and its yellow V.
-                float widthPulse = 1f + bloomBreath * 0.026f * budWeight;
-                float heightPulse = 1f - bloomBreath * 0.016f * budWeight;
-                adjustedX = centerX + (adjustedX - centerX) * widthPulse;
-                adjustedY = budPivotY + (adjustedY - budPivotY) * heightPulse;
+                // Soft breathing is limited to the mature green bud and its yellow V.
+                float widthPulse = 1f + budBreath * 0.012f * budWeight;
+                float heightPulse = 1f - budBreath * 0.008f * budWeight;
+                x = centerX + (x - centerX) * widthPulse;
+                y = budPivotY + (y - budPivotY) * heightPulse;
 
                 int index = (row * (MESH_X + 1) + col) * 2;
-                meshVertices[index] = plantRect.left + adjustedX * drawScaleX + displacement;
-                meshVertices[index + 1] = plantRect.top + adjustedY * drawScaleY;
+                meshVertices[index] = plantRect.left + x * scaleX;
+                meshVertices[index + 1] = plantRect.top + y * scaleY;
             }
         }
 
@@ -308,56 +281,11 @@ public final class GardenPlantView extends View {
         pixelPaint.setDither(false);
         canvas.drawBitmapMesh(plantBitmap, MESH_X, MESH_Y,
                 meshVertices, 0, null, 0, pixelPaint);
-
-        if (Math.abs(yawAngle) > 0.025f && stage >= 4) {
-            drawBudSideDepth(canvas, yawAngle, bendAmount);
-        }
-    }
-
-    /** Adds a restrained dark-green side plane while the bud is turning. */
-    private void drawBudSideDepth(Canvas canvas, float yawAngle, float bendAmount) {
-        float amount = Math.min(1f, Math.abs((float) Math.sin(yawAngle)) / 0.30f);
-        float side = yawAngle > 0f ? 1f : -1f;
-        float cx = plantRect.centerX() + bendAmount * 0.72f;
-        float top = plantRect.top + plantRect.height() * 0.045f;
-        float budHeight = plantRect.height() * 0.31f;
-        float halfWidth = plantRect.width() * 0.165f;
-        float faceWidth = plantRect.width() * 0.035f * amount;
-        if (faceWidth < dp(0.6f)) return;
-
-        budSidePath.reset();
-        budSidePath.moveTo(cx + side * halfWidth * 0.58f, top + budHeight * 0.12f);
-        budSidePath.cubicTo(
-                cx + side * halfWidth * 1.02f, top + budHeight * 0.22f,
-                cx + side * halfWidth * 1.05f, top + budHeight * 0.62f,
-                cx + side * halfWidth * 0.66f, top + budHeight * 0.91f);
-        budSidePath.lineTo(cx + side * (halfWidth * 0.66f - faceWidth),
-                top + budHeight * 0.80f);
-        budSidePath.cubicTo(
-                cx + side * (halfWidth * 0.92f - faceWidth), top + budHeight * 0.58f,
-                cx + side * (halfWidth * 0.88f - faceWidth), top + budHeight * 0.30f,
-                cx + side * (halfWidth * 0.48f - faceWidth), top + budHeight * 0.17f);
-        budSidePath.close();
-
-        budDepthPaint.setStyle(Paint.Style.FILL);
-        budDepthPaint.setColor(Color.argb((int) (62f * amount), 3, 55, 22));
-        canvas.drawPath(budSidePath, budDepthPaint);
     }
 
     private static float smoothStep(float edge0, float edge1, float value) {
         float t = Math.max(0f, Math.min(1f, (value - edge0) / (edge1 - edge0)));
         return t * t * (3f - 2f * t);
-    }
-
-    private void drawTapRipple(Canvas canvas, float x, float y, float elapsed) {
-        float progressValue = Math.max(0f, Math.min(1f, elapsed));
-        effectPaint.setStyle(Paint.Style.STROKE);
-        effectPaint.setStrokeWidth(dp(1.5f));
-        effectPaint.setColor(Color.argb((int) (100f * (1f - progressValue)),
-                255, 232, 86));
-        float radius = dp(5f + progressValue * 18f);
-        canvas.drawCircle(x, y, radius, effectPaint);
-        effectPaint.setStyle(Paint.Style.FILL);
     }
 
     private float dp(float value) {
