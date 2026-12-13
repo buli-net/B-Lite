@@ -3,7 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_balance_description"
     android:initialLayout="@layout/widget_balance"
-    android:minHeight="72dp"
+    android:minHeight="74dp"
     android:minWidth="300dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
