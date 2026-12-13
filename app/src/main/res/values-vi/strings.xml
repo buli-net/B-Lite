@@ -186,7 +186,7 @@
     <string name="sync_download_peer_details">%1$s  •  chiều cao %2$d</string>
     <string name="sync_download_peer_value">Peer đang tải block hiện tại: %1$s</string>
     <string name="sync_enabled">đã bật</string>
-    <string name="sync_engine_label">Engine</string>
+    <string name="sync_engine_label">Bộ máy đồng bộ</string>
     <string name="sync_engine_running">Đang chạy</string>
     <string name="sync_engine_stopped">Đã dừng</string>
     <string name="sync_error">Đồng bộ Bitcoin thất bại.</string>
@@ -255,7 +255,7 @@
     <string name="sync_chart_now">Hiện tại</string>
     <string name="sync_chart_peers_title">Kết nối Peer</string>
     <string name="sync_chart_pending">Đang chờ</string>
-    <string name="sync_chart_ping_ms">Ping ms</string>
+    <string name="sync_chart_ping_ms">Độ trễ (ms)</string>
     <string name="sync_chart_ping_title">Độ trễ Peer trung bình</string>
     <string name="sync_chart_processing">Xử lý ms</string>
     <string name="sync_chart_progress_percent">Tiến độ %</string>
@@ -1099,7 +1099,7 @@ Không bao giờ gửi WIF cho bất kỳ ai, đưa WIF vào ảnh chụp màn h
     <string name="qr_tools_type_phone">Số điện thoại</string>
     <string name="qr_tools_type_sms">Tin nhắn SMS</string>
     <string name="qr_tools_type_text">Văn bản</string>
-    <string name="qr_tools_type_url">Website / URL</string>
+    <string name="qr_tools_type_url">Trang web / URL</string>
     <string name="qr_tools_type_wifi">Mạng Wi-Fi</string>
     <string name="qr_tools_value_entry_hint">Nhập dữ liệu cần mã hóa</string>
     <string name="qr_tools_value_no">Không</string>
@@ -1348,7 +1348,7 @@ Không bao giờ gửi WIF cho bất kỳ ai, đưa WIF vào ảnh chụp màn h
     <string name="nfc_reader_url_data_type">Địa chỉ URL</string>
     <string name="nfc_reader_vcard_data_type">Danh thiếp (vCard)</string>
     <string name="nfc_reader_waiting">Sẵn sàng quét. Đưa thẻ lại gần điện thoại.</string>
-    <string name="nfc_reader_website_label">Website</string>
+    <string name="nfc_reader_website_label">Trang web</string>
     <string name="nfc_reader_yes">Có</string>
 
     <!-- NFC Writer: loại payload và trường nhập dữ liệu -->
@@ -1437,7 +1437,7 @@ Không bao giờ gửi WIF cho bất kỳ ai, đưa WIF vào ảnh chụp màn h
     <string name="nfc_writer_mode_phone">Liên kết gọi điện</string>
     <string name="nfc_writer_mode_sms">Tin nhắn SMS</string>
     <string name="nfc_writer_mode_text">Văn bản</string>
-    <string name="nfc_writer_mode_url">Website / URL</string>
+    <string name="nfc_writer_mode_url">Trang web / URL</string>
     <string name="nfc_writer_mode_vcard">Danh thiếp (vCard)</string>
     <string name="nfc_writer_mode_wifi">Mạng Wi-Fi</string>
     <string name="nfc_writer_name_hint">Tên hiển thị trên danh thiếp</string>
@@ -1472,7 +1472,7 @@ Không bao giờ gửi WIF cho bất kỳ ai, đưa WIF vào ảnh chụp màn h
     <string name="nfc_writer_unsupported">Thiết bị này không hỗ trợ NFC.</string>
     <string name="nfc_writer_waiting_for_tag">Sẵn sàng ghi. Đưa thẻ NFC mục tiêu sát mặt lưng điện thoại.</string>
     <string name="nfc_writer_website_hint">Không bắt buộc, ví dụ https://example.com</string>
-    <string name="nfc_writer_website_label">Website</string>
+    <string name="nfc_writer_website_label">Trang web</string>
     <string name="nfc_writer_wifi_hidden">Mạng ẩn</string>
     <string name="nfc_writer_wifi_password_hint">Nhập mật khẩu mạng</string>
     <string name="nfc_writer_wifi_password_label">Mật khẩu Wi-Fi</string>
@@ -1757,7 +1757,7 @@ Loại thẻ: %2$s</string>
     <string name="bluetooth_receiver_stop">DỪNG</string>
     <string name="bluetooth_service_bip70_payment_protocol_name">Bitcoin BIP70 payment protocol</string>
     <string name="bluetooth_service_classic_payment_protocol_name">Bitcoin classic payment protocol (deprecated)</string>
-    <string name="bluetooth_service_direct_request_name">Wallet Request</string>
+    <string name="bluetooth_service_direct_request_name">Yêu cầu ví</string>
     <string name="request_bluetooth_choose_device">Chọn thiết bị nhận đã ghép đôi</string>
     <string name="request_bluetooth_description">Giữ màn hình này mở để nhận giao dịch đã ký trực tiếp từ thiết bị người trả tiền ở gần, kể cả khi không có Internet.</string>
     <string name="request_bluetooth_no_paired_devices">Hãy ghép đôi hai thiết bị trong cài đặt Bluetooth của Android trước.</string>
@@ -1875,7 +1875,7 @@ Loại thẻ: %2$s</string>
     <string name="forwarding_detail_updated_value">Cập nhật lần cuối: %1$s</string>
     <string name="forwarding_detail_vsize_value">Kích thước ảo giao dịch: %1$d vB</string>
     <plurals name="forwarding_history_confirmations">
-        <item quantity="other">Đã xác nhận: %1$d block</item>
+        <item quantity="other">Đã xác nhận: %1$d lần</item>
     </plurals>
     <string name="forwarding_history_fee_short">Phí: %1$s</string>
     <string name="forwarding_history_filter_all">Tất cả</string>
