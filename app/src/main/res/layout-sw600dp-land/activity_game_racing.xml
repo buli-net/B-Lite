@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/arcadeGameToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/colorPrimary"
+        android:elevation="4dp"
+        android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
+        app:title="@string/arcade_racing_title" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="4dp">
+        <TextView
+            android:id="@+id/arcadeScoreValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/arcade_score_initial"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/arcadeLevelValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:text="@string/arcade_level_initial"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/arcadeBestValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/arcade_best_initial"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
+        <wallet.games.RacingGameView
+            android:id="@+id/arcadeGameView"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:contentDescription="@string/arcade_game_area"
+            android:padding="12dp" />
+        
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="2dp">
+        <Button
+            android:id="@+id/arcadeUpButton"
+            style="@style/WalletSecondaryButton"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_up"
+            android:gravity="center"
+            android:text="@string/arcade_symbol_up"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+<Button
+            android:id="@+id/arcadeLeftButton"
+            style="@style/WalletSecondaryButton"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_left"
+            android:gravity="center"
+            android:text="@string/arcade_symbol_left"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+<Button
+            android:id="@+id/arcadeActionButton"
+            style="@style/WalletPrimaryButton"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_accelerate"
+            android:gravity="center"
+            android:text="@string/arcade_symbol_action"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+<Button
+            android:id="@+id/arcadeRightButton"
+            style="@style/WalletSecondaryButton"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_right"
+            android:gravity="center"
+            android:text="@string/arcade_symbol_right"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+<Button
+            android:id="@+id/arcadeDownButton"
+            style="@style/WalletSecondaryButton"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_down"
+            android:gravity="center"
+            android:text="@string/arcade_symbol_down"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+<Button
+            android:id="@+id/arcadePauseButton"
+            style="@style/WalletSecondaryButton"
+            android:layout_width="88dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_pause"
+            android:gravity="center"
+            android:text="@string/arcade_pause"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+<Button
+            android:id="@+id/arcadeRestartButton"
+            style="@style/WalletSecondaryButton"
+            android:layout_width="88dp"
+            android:layout_height="56dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:layout_margin="2dp"
+            android:contentDescription="@string/arcade_restart"
+            android:gravity="center"
+            android:text="@string/arcade_restart"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+    </LinearLayout>
+</LinearLayout>
