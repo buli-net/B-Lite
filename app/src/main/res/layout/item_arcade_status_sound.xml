@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/arcadeIndicatorSound"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="1dp"
+    android:alpha="0.28">
+    <ImageView
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:contentDescription="@string/arcade_indicator_sound"
+        android:src="@drawable/ic_arcade_sound_18"
+        android:tint="?android:attr/textColorPrimary" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/arcade_indicator_sound"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="8sp" />
+</LinearLayout>
