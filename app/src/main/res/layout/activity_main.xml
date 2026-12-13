@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
@@ -17,7 +18,7 @@
             android:background="?attr/colorPrimary"
             android:elevation="4dp"
             android:theme="@style/ThemeOverlay.AppCompat.ActionBar"
-            />
+        />
         <LinearLayout
             android:id="@+id/walletLoadingStatus"
             android:layout_width="match_parent"
@@ -40,7 +41,7 @@
                 android:indeterminate="true"
                 android:indeterminateTint="?attr/colorControlActivated"
                 android:visibility="gone"
-             />
+            />
             <TextView
                 android:id="@+id/walletLoadingText"
                 android:layout_width="0dp"
@@ -51,7 +52,7 @@
                 android:textSize="13sp"
                 android:accessibilityLiveRegion="polite"
                 android:textIsSelectable="false"
-             />
+            />
         </LinearLayout>
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/swipeRefresh"
@@ -87,7 +88,7 @@
                             android:textColor="?android:attr/textColorPrimaryInverse"
                             android:textSize="14sp"
                             android:textIsSelectable="true"
-                         />
+                        />
                         <TextView
                             android:id="@+id/networkBadge"
                             android:layout_width="wrap_content"
@@ -97,7 +98,7 @@
                             android:textColor="?android:attr/textColorPrimaryInverse"
                             android:textSize="12sp"
                             android:textStyle="bold"
-                         />
+                        />
                         <TextView
                             android:id="@+id/balanceText"
                             android:layout_width="wrap_content"
@@ -108,7 +109,7 @@
                             android:textSize="24sp"
                             android:textStyle="bold"
                             android:textIsSelectable="true"
-                         />
+                        />
                         <TextView
                             android:id="@+id/availableBalanceText"
                             android:layout_width="wrap_content"
@@ -118,7 +119,7 @@
                             android:textColor="?android:attr/textColorPrimaryInverse"
                             android:textSize="12sp"
                             android:textIsSelectable="true"
-                         />
+                        />
                         <TextView
                             android:id="@+id/pendingBalanceText"
                             android:layout_width="wrap_content"
@@ -128,7 +129,7 @@
                             android:textColor="?android:attr/textColorPrimaryInverse"
                             android:textSize="12sp"
                             android:textIsSelectable="true"
-                         />
+                        />
                     </LinearLayout>
                     <ImageView
                         android:id="@+id/receiveQr"
@@ -139,7 +140,7 @@
                         android:focusable="true"
                         android:padding="2dp"
                         android:scaleType="fitCenter"
-                     />
+                    />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -312,7 +313,7 @@
                                 android:textSize="14sp"
                                 android:textStyle="bold"
                                 android:textIsSelectable="true"
-                             />
+                            />
                             <ImageButton
                                 android:id="@+id/walletSelectorButton"
                                 android:layout_width="40dp"
@@ -321,8 +322,8 @@
                                 android:contentDescription="@string/wallet_selector_title"
                                 android:padding="8dp"
                                 android:src="@drawable/ic_expand_more_24dp"
-                                android:tint="?attr/colorControlNormal"
-                             />
+                                app:tint="?attr/colorControlNormal"
+                            />
                         </LinearLayout>
                         <TextView
                             android:id="@+id/addressText"
@@ -335,7 +336,7 @@
                             android:text="@string/loading"
                             android:textColor="?android:attr/textColorPrimary"
                             android:textSize="13sp"
-                         />
+                        />
                     </LinearLayout>
                     <ImageView
                         android:id="@+id/copyAddress"
@@ -347,8 +348,8 @@
                         android:focusable="true"
                         android:padding="8dp"
                         android:src="@drawable/ic_content_copy_18dp"
-                        android:tint="?attr/colorControlNormal"
-                     />
+                        app:tint="?attr/colorControlNormal"
+                    />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -377,7 +378,7 @@
                             android:textSize="18sp"
                             android:textStyle="bold"
                             android:textIsSelectable="true"
-                         />
+                        />
                         <TextView
                             android:id="@+id/transactionsCount"
                             android:layout_width="wrap_content"
@@ -386,7 +387,7 @@
                             android:textColor="?android:attr/textColorSecondary"
                             android:textSize="11sp"
                             android:textIsSelectable="true"
-                         />
+                        />
                         <Button
                             android:id="@+id/transactionsExport"
                             android:layout_width="wrap_content"
@@ -394,7 +395,7 @@
                             android:minWidth="0dp"
                             android:text="@string/export_transactions"
                             style="@style/WalletSecondaryButton"
-                         />
+                        />
                         <ImageButton
                             android:id="@+id/transactionsExpand"
                             android:layout_width="40dp"
@@ -403,8 +404,8 @@
                             android:contentDescription="@string/transaction_limit_title"
                             android:padding="8dp"
                             android:src="@drawable/ic_expand_more_24dp"
-                            android:tint="?attr/colorControlNormal"
-                         />
+                            app:tint="?attr/colorControlNormal"
+                        />
                     </LinearLayout>
                     <RadioGroup
                         android:id="@+id/transactionFilters"
@@ -423,7 +424,7 @@
                             android:layout_weight="1"
                             android:text="@string/filter_all"
                             android:textColor="?android:attr/textColorPrimary"
-                         />
+                        />
                         <RadioButton
                             android:id="@+id/filterSent"
                             android:layout_width="0dp"
@@ -431,7 +432,7 @@
                             android:layout_weight="1"
                             android:text="@string/filter_sent"
                             android:textColor="?android:attr/textColorPrimary"
-                         />
+                        />
                         <RadioButton
                             android:id="@+id/filterReceived"
                             android:layout_width="0dp"
@@ -439,7 +440,7 @@
                             android:layout_weight="1"
                             android:text="@string/filter_received"
                             android:textColor="?android:attr/textColorPrimary"
-                         />
+                        />
                     </RadioGroup>
                     <TextView
                         android:id="@+id/transactionsEmpty"
@@ -453,7 +454,7 @@
                         android:textSize="14sp"
                         android:visibility="gone"
                         android:textIsSelectable="true"
-                     />
+                    />
                     <androidx.core.widget.NestedScrollView
                         android:id="@+id/transactionsScroll"
                         android:layout_width="match_parent"
