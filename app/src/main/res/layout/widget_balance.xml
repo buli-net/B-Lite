@@ -7,8 +7,7 @@
     android:theme="@android:style/Theme.DeviceDefault.DayNight"
     android:background="@drawable/bg_widget_card"
     android:clickable="true"
-    android:focusable="true"
->
+    android:focusable="true">
 
     <LinearLayout
         android:baselineAligned="false"
@@ -18,9 +17,8 @@
         android:orientation="horizontal"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
-        android:paddingTop="2dp"
-        android:paddingBottom="2dp"
-    >
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
         <LinearLayout
             android:id="@+id/widgetInfoContainer"
@@ -31,16 +29,14 @@
             android:paddingEnd="8dp"
             android:paddingStart="8dp"
             android:clickable="true"
-            android:focusable="true"
-        >
+            android:focusable="true">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/total_balance"
                 android:textColor="?android:attr/textColorSecondary"
-                android:textSize="11sp"
-             />
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/widgetNetwork"
@@ -51,8 +47,7 @@
                 android:maxLines="1"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="11sp"
-                android:textStyle="bold"
-             />
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widgetBalance"
@@ -63,8 +58,7 @@
                 android:maxLines="1"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="17sp"
-                android:textStyle="bold"
-             />
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widgetAvailable"
@@ -72,8 +66,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:textColor="?android:attr/textColorSecondary"
-                android:textSize="11sp"
-             />
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/widgetPending"
@@ -81,8 +74,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="0dp"
                 android:textColor="?android:attr/textColorSecondary"
-                android:textSize="11sp"
-             />
+                android:textSize="11sp" />
+
         </LinearLayout>
 
         <FrameLayout
@@ -90,8 +83,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="5dp"
-            android:background="@drawable/bg_widget_qr"
-        >
+            android:background="@drawable/bg_widget_qr">
 
             <ImageView
                 android:id="@+id/widgetQr"
@@ -101,8 +93,8 @@
                 android:contentDescription="@string/widget_balance_qr_description"
                 android:focusable="true"
                 android:padding="3dp"
-                android:scaleType="fitCenter"
-             />
+                android:scaleType="fitCenter" />
+
         </FrameLayout>
 
         <FrameLayout
@@ -113,8 +105,7 @@
             android:background="@drawable/bg_widget_send"
             android:clickable="true"
             android:contentDescription="@string/widget_balance_request_description"
-            android:focusable="true"
-        >
+            android:focusable="true">
 
             <ImageView
                 android:id="@+id/widgetRequestIcon"
@@ -122,8 +113,8 @@
                 android:layout_height="36dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/widget_balance_request_description"
-                android:src="@drawable/ic_widget_request_24dp"
-             />
+                android:src="@drawable/ic_widget_request_24dp" />
+
         </FrameLayout>
 
         <FrameLayout
@@ -134,8 +125,7 @@
             android:background="@drawable/bg_widget_send"
             android:clickable="true"
             android:contentDescription="@string/widget_balance_send_description"
-            android:focusable="true"
-        >
+            android:focusable="true">
 
             <ImageView
                 android:id="@+id/widgetSendIcon"
@@ -143,8 +133,10 @@
                 android:layout_height="36dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/widget_balance_send_description"
-                android:src="@drawable/ic_widget_send_24dp"
-             />
+                android:src="@drawable/ic_widget_send_24dp" />
+
         </FrameLayout>
+
     </LinearLayout>
+
 </FrameLayout>
