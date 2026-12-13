@@ -23,6 +23,12 @@ android {
         }
     }
 
+packaging {
+    dex {
+        useLegacyPackaging = true
+    }
+}
+    
     compileOptions {
         coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17
