@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Synchronization: selectable time windows for the network activity chart. -->
+    <string-array name="sync_chart_time_ranges">
+        <item>@string/sync_chart_time_range_1_minute</item>
+        <item>@string/sync_chart_time_range_5_minutes</item>
+        <item>@string/sync_chart_time_range_15_minutes</item>
+        <item>@string/sync_chart_time_range_1_hour</item>
+        <item>@string/sync_chart_time_range_6_hours</item>
+        <item>@string/sync_chart_time_range_24_hours</item>
+    </string-array>
+
+</resources>
