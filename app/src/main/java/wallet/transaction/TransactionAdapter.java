@@ -1,5 +1,6 @@
 package wallet.transaction;
 
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -7,7 +8,9 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import android.text.TextUtils;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import wallet.contacts.AddressBookStore;
 import wallet.main.R;
@@ -18,9 +21,58 @@ import wallet.model.TransactionItem;
 public final class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.Holder> {
 
     private final List<TransactionItem> items;
+    private List<TransactionItem> previousItems;
 
     public TransactionAdapter(List<TransactionItem> items) {
         this.items = items;
+        this.previousItems = new ArrayList<>(items);
+    }
+
+    public void refreshItems() {
+        List<TransactionItem> oldItems = previousItems;
+        List<TransactionItem> newItems = new ArrayList<>(items);
+        DiffUtil.DiffResult changes = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldItems.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newItems.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPosition, int newPosition) {
+                TransactionItem oldItem = oldItems.get(oldPosition);
+                TransactionItem newItem = newItems.get(newPosition);
+                return oldItem.txid != null && newItem.txid != null
+                        ? oldItem.txid.equals(newItem.txid) : oldItem == newItem;
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPosition, int newPosition) {
+                TransactionItem oldItem = oldItems.get(oldPosition);
+                TransactionItem newItem = newItems.get(newPosition);
+                return Objects.equals(oldItem.type, newItem.type)
+                        && Objects.equals(oldItem.amount, newItem.amount)
+                        && Objects.equals(oldItem.rawAmount, newItem.rawAmount)
+                        && Objects.equals(oldItem.time, newItem.time)
+                        && Objects.equals(oldItem.confirmations, newItem.confirmations)
+                        && Objects.equals(oldItem.txid, newItem.txid)
+                        && Objects.equals(oldItem.counterparty, newItem.counterparty)
+                        && Objects.equals(oldItem.peers, newItem.peers)
+                        && Objects.equals(oldItem.state, newItem.state)
+                        && oldItem.timestampMillis == newItem.timestampMillis
+                        && oldItem.dead == newItem.dead;
+            }
+        });
+        previousItems = newItems;
+        changes.dispatchUpdatesTo(this);
+    }
+
+    public void refreshDisplay() {
+        if (!items.isEmpty()) notifyItemRangeChanged(0, items.size());
     }
 
     @Override
