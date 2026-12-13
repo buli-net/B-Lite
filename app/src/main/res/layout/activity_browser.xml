@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/browserRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -27,7 +28,7 @@
             android:padding="9dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_browser_wallet_24dp"
-            android:tint="?attr/colorControlNormal"
+            app:tint="?attr/colorControlNormal"
             android:contentDescription="@string/browser_return_wallet"
          />
 
@@ -38,7 +39,7 @@
             android:padding="10dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_browser_home_24dp"
-            android:tint="?attr/colorControlNormal"
+            app:tint="?attr/colorControlNormal"
             android:contentDescription="@string/browser_home"
          />
 
@@ -69,7 +70,7 @@
             android:padding="10dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_browser_share_24dp"
-            android:tint="?attr/colorControlNormal"
+            app:tint="?attr/colorControlNormal"
             android:contentDescription="@string/browser_share"
          />
 
@@ -84,7 +85,7 @@
                 android:padding="10dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_browser_tabs_24dp"
-                android:tint="?attr/colorControlNormal"
+                app:tint="?attr/colorControlNormal"
                 android:contentDescription="@string/browser_tabs"
              />
         </FrameLayout>
@@ -96,7 +97,7 @@
             android:padding="10dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_browser_more_24dp"
-            android:tint="?attr/colorControlNormal"
+            app:tint="?attr/colorControlNormal"
             android:contentDescription="@string/browser_menu"
          />
     </LinearLayout>
