@@ -26,7 +26,6 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -122,7 +121,7 @@ public class MainActivity extends BaseActivity
     private MainActivityContract.MainActivityPresenter presenter;
     private boolean presenterRecoveryScheduled;
 
-    private FrameLayout startupSplash;
+    private View startupSplash;
     private Toolbar toolbar;
     private LinearLayout walletLoadingStatus;
     private android.widget.ProgressBar walletLoadingProgress;
@@ -249,7 +248,7 @@ public class MainActivity extends BaseActivity
         // Rebind cached transaction amounts with the currently selected display unit.
         // This is a presentation-only update; transaction history is not reloaded for unit changes.
         if (transactionAdapter != null) {
-            transactionAdapter.notifyDataSetChanged();
+            transactionAdapter.refreshDisplay();
         }
         if (balanceHistoryChart != null) {
             balanceHistoryChart.refreshDisplayUnit();
@@ -464,7 +463,7 @@ public class MainActivity extends BaseActivity
             filteredTransactions.add(item);
         }
 
-        transactionAdapter.notifyDataSetChanged();
+        transactionAdapter.refreshItems();
         transactionsEmpty.setVisibility(
                 filteredTransactions.isEmpty() ? View.VISIBLE : View.GONE);
         updateTransactionLimitLabel();
@@ -643,12 +642,6 @@ public class MainActivity extends BaseActivity
             return true;
         } else if (itemId == R.id.menuGameSnake) {
             startActivity(new Intent(this, wallet.games.SnakeActivity.class));
-            return true;
-        } else if (itemId == R.id.menuGameRacing) {
-            startActivity(new Intent(this, wallet.games.RacingActivity.class));
-            return true;
-        } else if (itemId == R.id.menuGameTank) {
-            startActivity(new Intent(this, wallet.games.TankActivity.class));
             return true;
         } else if (itemId == R.id.menuQrScan) {
             startActivity(new Intent(this, wallet.qr.QrScanActivity.class));
