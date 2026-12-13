@@ -1,5 +1,7 @@
 package wallet.main;
 
+import android.annotation.SuppressLint;
+
 import wallet.storage.ImportedWalletStore;
 
 import wallet.forwarding.ForwardingServiceActivity;
@@ -582,6 +584,7 @@ public class MainActivity extends BaseActivity
     }
 
     @Override
+    @SuppressLint("RestrictedApi")
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_main, menu);
 
