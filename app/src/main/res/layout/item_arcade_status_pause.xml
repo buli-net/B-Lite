@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/arcadeIndicatorPause"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:alpha="0.28"
+    android:drawableTop="@drawable/ic_arcade_pause_18"
+    android:drawablePadding="1dp"
+    android:drawableTint="?android:attr/textColorPrimary"
+    android:ellipsize="end"
+    android:fontFamily="sans-serif-condensed"
+    android:gravity="center"
+    android:maxLines="1"
+    android:padding="1dp"
+    android:text="@string/arcade_indicator_pause"
+    android:textColor="?android:attr/textColorPrimary"
+    android:textSize="11sp" />
