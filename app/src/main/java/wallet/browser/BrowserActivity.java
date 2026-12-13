@@ -46,6 +46,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
@@ -328,6 +329,12 @@ public final class BrowserActivity extends BaseActivity {
         if (routeIncomingRequestFile(getIntent())) return;
         final Uri incomingHtmlDocument = getIncomingHtmlDocumentUri(getIntent());
         setContentView(R.layout.activity_browser);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBrowserBack();
+            }
+        });
         // Match the app-wide system bar surfaces; the browser toolbar alone uses colorPrimary.
         android.util.TypedValue systemSurface = new android.util.TypedValue();
         if (getTheme().resolveAttribute(android.R.attr.colorBackground, systemSurface, true)) {
@@ -1872,8 +1879,7 @@ public final class BrowserActivity extends BaseActivity {
         }
     }
 
-    @Override
-    public void onBackPressed() {
+    private void handleBrowserBack() {
         if (fullscreenView != null) {
             exitFullscreen();
             return;
@@ -1884,7 +1890,7 @@ public final class BrowserActivity extends BaseActivity {
         } else if (tabs.size() > 1) {
             closeCurrentTab();
         } else {
-            super.onBackPressed();
+            finish();
         }
     }
 
