@@ -1,13 +1,9 @@
 package wallet.offline;
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.text.TextUtils;
 
 import java.util.Locale;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.UUID;
 
 /** Shared Bluetooth payment protocol constants and merchant configuration. */
@@ -53,35 +49,13 @@ public final class BluetoothSupport {
         return normalizeMac(value);
     }
 
+    /**
+     * Returns the Bluetooth address configured by the user for this wallet.
+     * Android does not expose the device's Bluetooth MAC address to ordinary
+     * applications; the platform-only API requires the privileged
+     * LOCAL_MAC_ADDRESS permission, and hidden-API reflection is unsupported.
+     */
     public static String getLocalAddress(Context context) {
-        BluetoothManager manager = null;
-        BluetoothAdapter adapter = null;
-        try {
-            manager = context.getSystemService(BluetoothManager.class);
-            adapter = manager == null ? null : manager.getAdapter();
-            if (adapter != null) {
-                String address = normalizeMac(adapter.getAddress());
-                if (address != null && !"020000000000".equals(address)) return address;
-            }
-        } catch (SecurityException ignored) {
-            // Android 12+ restricts the public API; attempt the same legacy fallback
-            // used by the reference wallet, then use the manually configured address.
-        } catch (RuntimeException ignored) { }
-
-        if (adapter != null) {
-            try {
-                Field serviceField = BluetoothAdapter.class.getDeclaredField("mService");
-                serviceField.setAccessible(true);
-                Object service = serviceField.get(adapter);
-                if (service != null) {
-                    Method getAddress = service.getClass().getMethod("getAddress");
-                    String address = normalizeMac((String) getAddress.invoke(service));
-                    if (address != null && !"020000000000".equals(address)) return address;
-                }
-            } catch (Exception ignored) {
-                // Hidden Android APIs can be blocked; manual configuration remains available.
-            }
-        }
         return getConfiguredAddress(context);
     }
 
