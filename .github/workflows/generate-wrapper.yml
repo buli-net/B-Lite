@@ -18,14 +18,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 9.9.2
+      - name: Set up Gradle 9.9.4
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '9.9.2'
+          gradle-version: '9.9.4'
 
       - name: Generate wrapper
         run: |
-          gradle wrapper --gradle-version 9.9.2
+          gradle wrapper --gradle-version 9.9.4
           gradle wrapper
 
       - name: Verify wrapper
@@ -35,7 +35,7 @@ jobs:
       - name: Upload wrapper files
         uses: actions/upload-artifact@v6
         with:
-          name: gradle-wrapper-9.9.2
+          name: gradle-wrapper-9.9.4
           path: |
             gradle/wrapper/gradle-wrapper.jar
             gradle/wrapper/gradle-wrapper.properties
