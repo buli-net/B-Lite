@@ -78,6 +78,16 @@ Each network keeps separate wallet and blockchain storage. Sync mode can be sele
 
 ---
 
+🔔 App Updates
+
+B-Lite checks the release manifest at `https://buli-net.github.io/update/version.json` when automatic update checks are enabled. The manifest provides the latest `versionCode`, `versionName`, release date, GitHub Releases download page, and localized Vietnamese/English What's New URLs.
+
+For each release, increase `versionCode` in `app/build.gradle`, publish the signed APK to the B-Lite GitHub Releases page, update the GitHub Pages `update/version.json`, and add the corresponding Vietnamese and English Markdown release notes. The update check compares numeric `versionCode` values. Update APKs must use the same signing key as the installed app.
+
+See the companion update-files README for the GitHub Pages file structure and publishing steps.
+
+---
+
 🛠️ Built With
 
 - Android
