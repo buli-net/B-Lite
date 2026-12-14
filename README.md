@@ -1,8 +1,6 @@
-#  ₿itcoin Wallet Bitcoin Wallet
+# B-Lite — Bitcoin Wallet for Android
 
-Lightweight Bitcoin Wallet for Android
-
-Bitcoin Wallet is a lightweight, open-source Bitcoin wallet for Android, built with BitcoinJ and designed with a simple, clean interface.
+An open-source Bitcoin wallet for Android, built with BitcoinJ and designed around a simple, clean interface.
 
 ---
 
