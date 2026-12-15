@@ -38,8 +38,10 @@ import wallet.main.R;
 
 /** Fetches release metadata from the configured update endpoint. */
 public final class AppUpdateChecker {
+    // Change this host when moving the update service to another domain.
+    private static final String UPDATE_HOST = "buli-net.github.io";
     public static final String VERSION_MANIFEST_URL =
-            "https://buli-net.github.io/update/version.json";
+            "https://" + UPDATE_HOST + "/update/version.json";
     private static final String PREFS_NAME = "app_update_preferences";
     private static final String KEY_AUTOMATIC_CHECK = "automatic_check_enabled";
     private static final Object LIFECYCLE_LOCK = new Object();
@@ -414,9 +416,8 @@ public final class AppUpdateChecker {
     private static boolean isAllowedNotesUrl(String value) {
         if (!isHttpsUrl(value)) return false;
         Uri uri = Uri.parse(value.trim());
-        String path = uri.getPath();
-        return "buli-net.github.io".equalsIgnoreCase(uri.getHost())
-                && path != null && path.startsWith("/update/whatsnew/");
+        // Release notes may be stored at any HTTPS path on the configured update host.
+        return UPDATE_HOST.equalsIgnoreCase(uri.getHost());
     }
 
     private static long getInstalledVersionCode(Context context) {
