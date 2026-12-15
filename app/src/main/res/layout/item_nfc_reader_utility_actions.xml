@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/nfcReaderUtilityActions"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:orientation="horizontal"
+    style="?android:attr/buttonBarStyle">
+    <Button
+        style="?android:attr/buttonBarButtonStyle"
+        android:id="@+id/nfcReaderRecreateButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:allCaps="false"
+        android:text="@string/qr_tools_regenerate_scanned" />
+    <Button
+        style="?android:attr/buttonBarButtonStyle"
+        android:id="@+id/nfcReaderFavoriteButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:allCaps="false" />
+</LinearLayout>
