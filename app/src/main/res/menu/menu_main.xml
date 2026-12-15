@@ -205,6 +205,7 @@
     <item
         android:id="@+id/menuReportIssue"
         android:title="@string/menu_report_issue"
+        android:icon="@drawable/ic_menu_report_issue_24dp"
         app:showAsAction="never" />
     <item
         android:id="@+id/menuAbout"
