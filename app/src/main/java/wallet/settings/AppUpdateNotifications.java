@@ -34,13 +34,10 @@ final class AppUpdateNotifications {
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return false;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager manager = appContext.getSystemService(NotificationManager.class);
-            NotificationChannel channel = manager == null
-                    ? null : manager.getNotificationChannel(CHANNEL_ID);
-            return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
-        }
-        return true;
+        NotificationManager manager = appContext.getSystemService(NotificationManager.class);
+        NotificationChannel channel = manager == null
+                ? null : manager.getNotificationChannel(CHANNEL_ID);
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     static boolean show(Context context, String versionName) {
@@ -99,9 +96,6 @@ final class AppUpdateNotifications {
     }
 
     private static void createChannel(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return;
-        }
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) {
             return;
