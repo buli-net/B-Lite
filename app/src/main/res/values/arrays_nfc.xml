@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- NFC Tool: record-writing modes, Wi-Fi security and copy modes. -->
+
+    <string-array name="nfc_write_modes">
+        <item>@string/nfc_writer_mode_text</item>
+        <item>@string/nfc_writer_mode_url</item>
+        <item>@string/nfc_writer_mode_vcard</item>
+        <item>@string/nfc_writer_mode_phone</item>
+        <item>@string/nfc_writer_mode_email</item>
+        <item>@string/nfc_writer_mode_mime</item>
+        <item>@string/nfc_writer_mode_bitcoin_uri</item>
+        <item>@string/nfc_writer_mode_wifi</item>
+        <item>@string/nfc_writer_mode_sms</item>
+        <item>@string/nfc_writer_mode_location</item>
+        <item>@string/nfc_writer_mode_event</item>
+    </string-array>
+
+    <string-array name="nfc_wifi_security_modes">
+        <item>@string/nfc_writer_wifi_security_wpa</item>
+        <item>@string/nfc_writer_wifi_security_wep</item>
+        <item>@string/nfc_writer_wifi_security_none</item>
+    </string-array>
+
+    <string-array name="nfc_copy_modes">
+        <item>@string/nfc_copy_mode_one_to_one</item>
+        <item>@string/nfc_copy_mode_one_to_many</item>
+    </string-array>
+
+</resources>
