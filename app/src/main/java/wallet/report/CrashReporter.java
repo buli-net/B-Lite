@@ -130,7 +130,7 @@ public final class CrashReporter {
             }
             try {
                 appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putBoolean(KEY_PROMPT_SHOWN, false).commit();
+                        .putBoolean(KEY_PROMPT_SHOWN, false).apply();
             } catch (RuntimeException ignored) {
                 // Do not interrupt the platform's original crash handler.
             }
