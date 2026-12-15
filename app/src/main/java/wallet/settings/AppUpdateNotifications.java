@@ -43,8 +43,20 @@ final class AppUpdateNotifications {
         return true;
     }
 
-    static void show(Context context, String versionName) {
+    static boolean show(Context context, String versionName) {
         Context appContext = context.getApplicationContext();
+
+        // POST_NOTIFICATIONS is runtime-granted on Android 13 and newer. Check it
+        // here as well as at the call site so this method remains safe independently.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(appContext,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        if (!NotificationManagerCompat.from(appContext).areNotificationsEnabled()) {
+            return false;
+        }
+
         createChannel(appContext);
 
         Intent openUpdatePage = new Intent(appContext, AppUpdateActivity.class)
@@ -72,7 +84,14 @@ final class AppUpdateNotifications {
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setOnlyAlertOnce(false);
 
-        NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification.build());
+        try {
+            NotificationManagerCompat.from(appContext).notify(
+                    NOTIFICATION_ID, notification.build());
+            return true;
+        } catch (SecurityException ignored) {
+            // The user may revoke notification access after the permission check.
+            return false;
+        }
     }
 
     static void cancel(Context context) {
