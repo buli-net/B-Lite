@@ -384,11 +384,8 @@ public final class AppUpdateChecker {
         if (getLastNotifiedVersionCode(context) >= result.latestVersionCode) {
             return;
         }
-        try {
-            AppUpdateNotifications.show(context, result.latestVersionName);
+        if (AppUpdateNotifications.show(context, result.latestVersionName)) {
             setLastNotifiedVersionCode(context, result.latestVersionCode);
-        } catch (SecurityException ignored) {
-            // Notification permission may be revoked while the check is running.
         }
     }
 
