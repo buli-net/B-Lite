@@ -346,13 +346,17 @@ public final class ReportIssueActivity extends BaseActivity {
 
     private void startEmailShare(String recipient, String reportText, List<Uri> attachments) {
         Intent emailIntent;
+        String subject = getString(R.string.report_email_subject, appVersionName());
         if (attachments == null || attachments.isEmpty()) {
-            emailIntent = new Intent(Intent.ACTION_SENDTO);
-            emailIntent.setData(Uri.fromParts("mailto", recipient, null));
-            emailIntent.putExtra(Intent.EXTRA_TEXT, reportText);
+            // ACTION_SENDTO can cause some email clients to ignore EXTRA_TEXT. Use the
+            // standard email MIME type and EXTRA_EMAIL/EXTRA_TEXT so the report body,
+            // including device information and the saved crash stack trace, is delivered.
+            emailIntent = new Intent(Intent.ACTION_SEND);
+            emailIntent.setType("message/rfc822");
+            emailIntent.putExtra(Intent.EXTRA_EMAIL, new String[]{recipient});
         } else {
             emailIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-            emailIntent.setType("text/plain");
+            emailIntent.setType("message/rfc822");
             emailIntent.putExtra(Intent.EXTRA_EMAIL, new String[]{recipient});
             emailIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<>(attachments));
             ClipData clipData = ClipData.newUri(
@@ -362,10 +366,9 @@ public final class ReportIssueActivity extends BaseActivity {
             }
             emailIntent.setClipData(clipData);
             emailIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            emailIntent.putExtra(Intent.EXTRA_TEXT, reportText);
         }
-        emailIntent.putExtra(Intent.EXTRA_SUBJECT, getString(
-                R.string.report_email_subject, appVersionName()));
+        emailIntent.putExtra(Intent.EXTRA_SUBJECT, subject);
+        emailIntent.putExtra(Intent.EXTRA_TEXT, reportText == null ? "" : reportText);
         try {
             startActivity(Intent.createChooser(emailIntent, getString(R.string.report_share_chooser)));
         } catch (ActivityNotFoundException error) {
