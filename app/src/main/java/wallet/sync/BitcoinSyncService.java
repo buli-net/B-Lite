@@ -872,9 +872,12 @@ public class BitcoinSyncService extends Service {
      */
     @Override
     public void onTimeout(int startId, int foregroundServiceType) {
-        // Stop only the start request Android timed out. onDestroy() then closes
-        // the presenter, WalletAppKit, chart store, callback and WakeLock.
-        stopSelf(startId);
+        // Android gives a dataSync foreground service only a few seconds to stop.
+        // This service can receive multiple start requests (MainActivity, SyncActivity,
+        // NetworkActivity and boot recovery), so stopSelf(startId) may refuse to stop
+        // when a newer startId exists. Stop the service unconditionally and immediately;
+        // onDestroy() performs best-effort asynchronous WalletAppKit and resource cleanup.
+        stopSelf();
     }
 
     @Override
