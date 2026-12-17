@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cập nhật ứng dụng: các chu kỳ kiểm tra định kỳ khi chạy nền. -->
+    <string-array name="app_update_interval_options">
+        <item>15 phút</item>
+        <item>30 phút</item>
+        <item>1 giờ</item>
+        <item>3 giờ</item>
+        <item>6 giờ (mặc định)</item>
+        <item>12 giờ</item>
+        <item>24 giờ</item>
+    </string-array>
+</resources>
