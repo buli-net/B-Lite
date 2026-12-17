@@ -92,6 +92,9 @@ public class BitcoinSyncService extends Service {
     private long previousNotificationRxBytes = -1L;
     private long previousNotificationTxBytes = -1L;
     private long previousNotificationSampleAt;
+    private long previousChartRxBytes = -1L;
+    private long previousChartTxBytes = -1L;
+    private long previousChartTrafficAt;
     private volatile boolean lastNotificationSyncing = true;
 
     // Chart collection belongs to the long-lived sync service, not SyncActivity.
@@ -412,34 +415,41 @@ public class BitcoinSyncService extends Service {
         previousNotificationSampleAt = 0L;
         notificationDownloadKiBPerSecond = Float.NaN;
         notificationUploadKiBPerSecond = Float.NaN;
+        previousChartRxBytes = -1L;
+        previousChartTxBytes = -1L;
+        previousChartTrafficAt = 0L;
     }
 
     private void sampleSyncChartHistory() {
+        // Initialize/switch the history store before reading counters: store setup
+        // resets both baselines, so it must happen before this second's sample.
+        MainActivityPresenter active = MainActivityPresenter.getActivePresenter();
+        if (active != null) {
+            ensureChartHistoryStore(active.getActiveNetwork());
+        }
+
         long now = System.currentTimeMillis();
         long rxBytes = TrafficStats.getUidRxBytes(Process.myUid());
         long txBytes = TrafficStats.getUidTxBytes(Process.myUid());
-        float rxRate = Float.NaN;
-        float txRate = Float.NaN;
-        if (rxBytes >= 0L && txBytes >= 0L && previousNotificationRxBytes >= 0L
-                && previousNotificationTxBytes >= 0L && previousNotificationSampleAt > 0L
-                && now > previousNotificationSampleAt) {
-            float seconds = (now - previousNotificationSampleAt) / 1000f;
-            rxRate = Math.max(0L, rxBytes - previousNotificationRxBytes) / 1024f / seconds;
-            txRate = Math.max(0L, txBytes - previousNotificationTxBytes) / 1024f / seconds;
-        }
-        previousNotificationRxBytes = rxBytes;
-        previousNotificationTxBytes = txBytes;
-        previousNotificationSampleAt = now;
-        notificationDownloadKiBPerSecond = rxRate;
-        notificationUploadKiBPerSecond = txRate;
 
-        float chartRxRate = rxRate;
-        float chartTxRate = txRate;
-        MainActivityPresenter active = MainActivityPresenter.getActivePresenter();
+        // Notification traffic is independent from chart persistence and continues
+        // to update even when no Activity presenter is attached.
+        sampleNotificationTraffic(now, rxBytes, txBytes);
         publishDetailedSyncNotification(active, now);
-        if (active == null) return;
-        ensureChartHistoryStore(active.getActiveNetwork());
-        if (chartHistoryStore == null) return;
+        if (active == null || chartHistoryStore == null) return;
+
+        float chartRxRate = Float.NaN;
+        float chartTxRate = Float.NaN;
+        if (rxBytes >= 0L && txBytes >= 0L && previousChartRxBytes >= 0L
+                && previousChartTxBytes >= 0L && previousChartTrafficAt > 0L
+                && now > previousChartTrafficAt) {
+            float seconds = (now - previousChartTrafficAt) / 1000f;
+            chartRxRate = Math.max(0L, rxBytes - previousChartRxBytes) / 1024f / seconds;
+            chartTxRate = Math.max(0L, txBytes - previousChartTxBytes) / 1024f / seconds;
+        }
+        previousChartRxBytes = rxBytes;
+        previousChartTxBytes = txBytes;
+        previousChartTrafficAt = now;
 
         int current = active.getCurrentBlock();
         int target = active.getNetworkBlock();
@@ -461,6 +471,23 @@ public class BitcoinSyncService extends Service {
         } catch (Exception ignored) {
             // Chart history is auxiliary; a storage error must never interrupt wallet sync.
         }
+    }
+
+    private void sampleNotificationTraffic(long now, long rxBytes, long txBytes) {
+        float rxRate = Float.NaN;
+        float txRate = Float.NaN;
+        if (rxBytes >= 0L && txBytes >= 0L && previousNotificationRxBytes >= 0L
+                && previousNotificationTxBytes >= 0L && previousNotificationSampleAt > 0L
+                && now > previousNotificationSampleAt) {
+            float seconds = (now - previousNotificationSampleAt) / 1000f;
+            rxRate = Math.max(0L, rxBytes - previousNotificationRxBytes) / 1024f / seconds;
+            txRate = Math.max(0L, txBytes - previousNotificationTxBytes) / 1024f / seconds;
+        }
+        previousNotificationRxBytes = rxBytes;
+        previousNotificationTxBytes = txBytes;
+        previousNotificationSampleAt = now;
+        notificationDownloadKiBPerSecond = rxRate;
+        notificationUploadKiBPerSecond = txRate;
     }
 
     private void ensureWalletPresenter() {
