@@ -9,13 +9,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.net.TrafficStats;
 import android.os.Process;
-import android.text.format.DateFormat;
 import android.os.PowerManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -35,9 +33,6 @@ import org.bitcoinj.script.Script;
 import org.bitcoinj.wallet.Wallet;
 
 import java.util.ArrayList;
-import java.util.Date;
-import java.text.NumberFormat;
-import java.util.Locale;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,18 +56,11 @@ import wallet.main.R;
 public class BitcoinSyncService extends Service {
 
     private static final String CHANNEL_ID = "bitcoin_sync";
-    private static final String PAUSED_CHANNEL_ID = "bitcoin_sync_paused";
     private static final String TRANSACTION_CHANNEL_ID = "bitcoin_transactions";
     private static final int NOTIFICATION_ID = 1001;
-    private static final int PAUSED_NOTIFICATION_ID = 1002;
-    private static volatile BitcoinSyncService activeService;
     private static final String PREFS_NOTIFICATIONS = "transaction_notifications";
     private static final String KEY_RECEIVED_PREFIX = "received_";
     private static final String KEY_SENT_PREFIX = "sent_";
-
-    private static volatile boolean serviceRunning;
-    private static volatile boolean serviceStartPending;
-    private static volatile boolean serviceStopInProgress;
 
     // Keep the service CPU-awake while the wallet engine is running. This is
     // important for long blockchain syncs when the device screen is off. The
@@ -86,16 +74,6 @@ public class BitcoinSyncService extends Service {
     private volatile Network activeNetwork;
     private volatile boolean serviceDestroyed;
     private volatile MainActivityPresenter walletPresenter;
-    private volatile long serviceStartedAtMillis;
-    private volatile float notificationDownloadKiBPerSecond = Float.NaN;
-    private volatile float notificationUploadKiBPerSecond = Float.NaN;
-    private long previousNotificationRxBytes = -1L;
-    private long previousNotificationTxBytes = -1L;
-    private long previousNotificationSampleAt;
-    private long previousChartRxBytes = -1L;
-    private long previousChartTxBytes = -1L;
-    private long previousChartTrafficAt;
-    private volatile boolean lastNotificationSyncing = true;
 
     // Chart collection belongs to the long-lived sync service, not SyncActivity.
     // It therefore continues while the user views another screen or the app is backgrounded.
@@ -103,6 +81,9 @@ public class BitcoinSyncService extends Service {
     private Handler chartHandler;
     private SyncChartHistoryStore chartHistoryStore;
     private BitcoinNetwork chartHistoryNetwork;
+    private long previousChartRxBytes = -1L;
+    private long previousChartTxBytes = -1L;
+    private long previousChartTrafficAt;
     private static final long CHART_SAMPLE_INTERVAL_MILLIS = 1000L;
     private final Runnable chartSampler = new Runnable() {
         @Override public void run() {
@@ -114,63 +95,10 @@ public class BitcoinSyncService extends Service {
         }
     };
 
-    /** Starts sync once; repeated Activity refreshes must not enqueue duplicate start IDs. */
-    public static boolean start(Context context) {
-        return requestStart(context, false);
-    }
-
-    /** Explicit user-initiated recovery after Android or the system stopped the service. */
-    public static boolean startFromUser(Context context) {
-        return requestStart(context, true);
-    }
-
-    private static synchronized boolean requestStart(Context context, boolean userInitiated) {
-        if (context == null) return false;
-        if (serviceRunning || serviceStartPending) return true;
-        if (serviceStopInProgress) return false;
-
+    public static void start(Context context) {
+        Intent intent = new Intent(context.getApplicationContext(), BitcoinSyncService.class);
         Context app = context.getApplicationContext();
-        serviceStartPending = true;
-        SyncServiceStateStore.markStartRequested(app, userInitiated);
-        try {
-            Intent intent = new Intent(app, BitcoinSyncService.class);
-            app.startForegroundService(intent);
-            return true;
-        } catch (RuntimeException startError) {
-            serviceStartPending = false;
-            SyncServiceStateStore.markStartFailed(app);
-            return false;
-        }
-    }
-
-    public static boolean isServiceRunning() {
-        return serviceRunning;
-    }
-
-    public static boolean isStartPending() {
-        return serviceStartPending;
-    }
-
-    public static boolean isStopInProgress() {
-        return serviceStopInProgress;
-    }
-
-    /** True only when Android reports a validated Internet-capable active network. */
-    public static boolean isInternetAvailable(Context context) {
-        if (context == null) return false;
-        ConnectivityManager manager = (ConnectivityManager) context.getApplicationContext()
-                .getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (manager == null) return false;
-        try {
-            Network network = manager.getActiveNetwork();
-            if (network == null) return false;
-            NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
-            return capabilities != null
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-        } catch (SecurityException ignored) {
-            return false;
-        }
+        app.startForegroundService(intent);
     }
 
     /** Returns whether Android Doze is allowed to restrict this app. */
@@ -248,15 +176,7 @@ public class BitcoinSyncService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        activeService = this;
-        serviceStartedAtMillis = System.currentTimeMillis();
-        serviceStartPending = false;
-        serviceStopInProgress = false;
-        serviceRunning = true;
-        SyncServiceStateStore.markServiceStarted(this);
         createNotificationChannels();
-        NotificationManager notificationManager = getSystemService(NotificationManager.class);
-        if (notificationManager != null) notificationManager.cancel(PAUSED_NOTIFICATION_ID);
         startForeground(NOTIFICATION_ID, buildSyncNotification(this, 0, 0, 0, true));
         chartThread = new HandlerThread("sync-chart-history");
         chartThread.start();
@@ -269,11 +189,6 @@ public class BitcoinSyncService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        serviceStartPending = false;
-        serviceRunning = true;
-        SyncServiceStateStore.markServiceStarted(this);
-        NotificationManager notificationManager = getSystemService(NotificationManager.class);
-        if (notificationManager != null) notificationManager.cancel(PAUSED_NOTIFICATION_ID);
         // Keep the service foreground whenever Android recreates it. The service
         // owns WalletAppKit; Activities are only UI clients.
         startForeground(NOTIFICATION_ID, buildSyncNotification(this, 0, 0, 0, true));
@@ -311,7 +226,6 @@ public class BitcoinSyncService extends Service {
                 activeNetwork = network;
                 networkAvailable = true;
                 if (wasUnavailable) {
-                    SyncServiceStateStore.recordNetworkAvailable(BitcoinSyncService.this);
                     MainActivityPresenter presenter = MainActivityPresenter.getActivePresenter();
                     if (presenter != null) {
                         presenter.onNetworkAvailable();
@@ -325,11 +239,7 @@ public class BitcoinSyncService extends Service {
                 // state alive and will reconnect when a network is available.
                 if (network.equals(activeNetwork)) {
                     activeNetwork = null;
-                    boolean wasAvailable = networkAvailable;
                     networkAvailable = false;
-                    if (wasAvailable) {
-                        SyncServiceStateStore.recordNetworkLost(BitcoinSyncService.this);
-                    }
                 }
             }
         };
@@ -410,42 +320,28 @@ public class BitcoinSyncService extends Service {
         chartHistoryNetwork = selected;
 
         // Do not calculate a traffic-rate sample across a Mainnet/Signet switch.
-        previousNotificationRxBytes = -1L;
-        previousNotificationTxBytes = -1L;
-        previousNotificationSampleAt = 0L;
-        notificationDownloadKiBPerSecond = Float.NaN;
-        notificationUploadKiBPerSecond = Float.NaN;
         previousChartRxBytes = -1L;
         previousChartTxBytes = -1L;
         previousChartTrafficAt = 0L;
     }
 
     private void sampleSyncChartHistory() {
-        // Initialize/switch the history store before reading counters: store setup
-        // resets both baselines, so it must happen before this second's sample.
         MainActivityPresenter active = MainActivityPresenter.getActivePresenter();
-        if (active != null) {
-            ensureChartHistoryStore(active.getActiveNetwork());
-        }
+        if (active == null) return;
+        ensureChartHistoryStore(active.getActiveNetwork());
+        if (chartHistoryStore == null) return;
 
         long now = System.currentTimeMillis();
         long rxBytes = TrafficStats.getUidRxBytes(Process.myUid());
         long txBytes = TrafficStats.getUidTxBytes(Process.myUid());
-
-        // Notification traffic is independent from chart persistence and continues
-        // to update even when no Activity presenter is attached.
-        sampleNotificationTraffic(now, rxBytes, txBytes);
-        publishDetailedSyncNotification(active, now);
-        if (active == null || chartHistoryStore == null) return;
-
-        float chartRxRate = Float.NaN;
-        float chartTxRate = Float.NaN;
+        float rxRate = Float.NaN;
+        float txRate = Float.NaN;
         if (rxBytes >= 0L && txBytes >= 0L && previousChartRxBytes >= 0L
                 && previousChartTxBytes >= 0L && previousChartTrafficAt > 0L
                 && now > previousChartTrafficAt) {
             float seconds = (now - previousChartTrafficAt) / 1000f;
-            chartRxRate = Math.max(0L, rxBytes - previousChartRxBytes) / 1024f / seconds;
-            chartTxRate = Math.max(0L, txBytes - previousChartTxBytes) / 1024f / seconds;
+            rxRate = Math.max(0L, rxBytes - previousChartRxBytes) / 1024f / seconds;
+            txRate = Math.max(0L, txBytes - previousChartTxBytes) / 1024f / seconds;
         }
         previousChartRxBytes = rxBytes;
         previousChartTxBytes = txBytes;
@@ -463,7 +359,7 @@ public class BitcoinSyncService extends Service {
                 now, active.getBestChainHeight(), target, active.getSyncPercent(), blockAge,
                 (float) active.getSyncBlocksPerSecond(), active.getConnectedPeerCount(),
                 active.getPendingPeerCount(), ping < 0L ? Float.NaN : ping,
-                Math.max(0, target - current), chartRxRate, chartTxRate,
+                Math.max(0, target - current), rxRate, txRate,
                 totalRefresh < 0L ? Float.NaN : totalRefresh,
                 processingRefresh < 0L ? Float.NaN : processingRefresh);
         try {
@@ -471,23 +367,6 @@ public class BitcoinSyncService extends Service {
         } catch (Exception ignored) {
             // Chart history is auxiliary; a storage error must never interrupt wallet sync.
         }
-    }
-
-    private void sampleNotificationTraffic(long now, long rxBytes, long txBytes) {
-        float rxRate = Float.NaN;
-        float txRate = Float.NaN;
-        if (rxBytes >= 0L && txBytes >= 0L && previousNotificationRxBytes >= 0L
-                && previousNotificationTxBytes >= 0L && previousNotificationSampleAt > 0L
-                && now > previousNotificationSampleAt) {
-            float seconds = (now - previousNotificationSampleAt) / 1000f;
-            rxRate = Math.max(0L, rxBytes - previousNotificationRxBytes) / 1024f / seconds;
-            txRate = Math.max(0L, txBytes - previousNotificationTxBytes) / 1024f / seconds;
-        }
-        previousNotificationRxBytes = rxBytes;
-        previousNotificationTxBytes = txBytes;
-        previousNotificationSampleAt = now;
-        notificationDownloadKiBPerSecond = rxRate;
-        notificationUploadKiBPerSecond = txRate;
     }
 
     private void ensureWalletPresenter() {
@@ -532,30 +411,18 @@ public class BitcoinSyncService extends Service {
             int currentBlock,
             int targetBlock,
             boolean syncing) {
-        if (context == null || !serviceRunning) return;
+        if (context == null) {
+            return;
+        }
         Context app = context.getApplicationContext();
         NotificationManager manager =
                 (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
-        BitcoinSyncService service = activeService;
-        if (service != null) service.lastNotificationSyncing = syncing;
-        Notification notification = buildSyncNotification(
-                app, percent, currentBlock, targetBlock, syncing);
-        manager.notify(NOTIFICATION_ID, notification);
-    }
-
-    private void publishDetailedSyncNotification(MainActivityPresenter presenter, long now) {
-        if (serviceDestroyed || !serviceRunning) return;
-        MainActivityPresenter active = presenter != null
-                ? presenter : MainActivityPresenter.getActivePresenter();
-        int percent = active == null ? 0 : active.getSyncPercent();
-        int current = active == null ? 0 : active.getCurrentBlock();
-        int target = active == null ? 0 : active.getNetworkBlock();
-        boolean syncing = lastNotificationSyncing;
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null) return;
-        manager.notify(NOTIFICATION_ID,
-                buildSyncNotification(getApplicationContext(), percent, current, target, syncing));
+        if (manager == null) {
+            return;
+        }
+        manager.notify(
+                NOTIFICATION_ID,
+                buildSyncNotification(app, percent, currentBlock, targetBlock, syncing));
     }
 
     /**
@@ -932,311 +799,48 @@ public class BitcoinSyncService extends Service {
         return PendingIntent.getActivity(context, 2001, intent, flags);
     }
 
-    private static PendingIntent syncActivityPendingIntent(Context context) {
-        Intent intent = new Intent(context, SyncActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        return PendingIntent.getActivity(context, 2003, intent, flags);
-    }
-
     private static Notification buildSyncNotification(
-            Context context, int percent, int currentBlock, int targetBlock, boolean syncing) {
-        int safePercent = Math.max(0, Math.min(100, percent));
-        long now = System.currentTimeMillis();
-        MainActivityPresenter presenter = MainActivityPresenter.getActivePresenter();
-        BitcoinSyncService service = activeService;
-
-        int bestChainHeight = presenter == null ? currentBlock : presenter.getBestChainHeight();
-        int connectedPeers = presenter == null ? 0 : presenter.getConnectedPeerCount();
-        int pendingPeers = presenter == null ? 0 : presenter.getPendingPeerCount();
-        double blocksPerSecond = presenter == null ? Double.NaN : presenter.getSyncBlocksPerSecond();
-        long averagePing = presenter == null ? -1L : presenter.getAveragePeerPingMs();
-        long bestBlockTime = presenter == null ? 0L : presenter.getBestChainTimeSeconds();
-        float downloadRate = service == null ? Float.NaN : service.notificationDownloadKiBPerSecond;
-        float uploadRate = service == null ? Float.NaN : service.notificationUploadKiBPerSecond;
-        long startedAt = service == null ? 0L : service.serviceStartedAtMillis;
-        long elapsedSeconds = startedAt <= 0L ? 0L : Math.max(0L, (now - startedAt) / 1000L);
-        boolean internetAvailable = isInternetAvailable(context);
-
-        SyncServiceStateStore.saveSyncSnapshot(context, safePercent, currentBlock,
-                targetBlock, bestChainHeight, connectedPeers, pendingPeers,
-                syncing, internetAvailable, (float) blocksPerSecond,
-                downloadRate, uploadRate, averagePing,
-                bestBlockTime, elapsedSeconds, now);
-
-        BitcoinNetwork activeNetwork = presenter != null
-                ? presenter.getActiveNetwork() : NetworkConfig.get(context);
-        String networkName = context.getString(activeNetwork == BitcoinNetwork.SIGNET
-                ? R.string.notification_sync_network_signet
-                : R.string.notification_sync_network_mainnet);
-        String title = context.getString(R.string.notification_sync_title, networkName);
-        int blocksRemaining = targetBlock > 0
-                ? Math.max(0, targetBlock - currentBlock) : 0;
-
-        // The collapsed title contains metrics only. Android renders its timestamp
-        // (for example, "now") at the right of this same row. Do not put status text
-        // in the collapsed title or contentText; status belongs to the expanded view.
-        int compactPercent = syncing ? safePercent : 100;
-        int compactProgress = compactPercent;
-        String currentBlockLabel = formatBlockHeight(currentBlock);
-        String targetBlockLabel = targetBlock > 0
-                ? formatBlockHeight(targetBlock)
-                : context.getString(R.string.notification_sync_value_unknown_block);
-        String compactMetrics = context.getString(
-                R.string.notification_sync_compact_metrics,
-                compactPercent, currentBlockLabel, targetBlockLabel);
-
-        String unknown = context.getString(R.string.notification_sync_value_unknown);
-        String blockTarget = targetBlock > 0
-                ? context.getString(R.string.notification_sync_value_block_pair,
-                        currentBlockLabel, targetBlockLabel)
-                : currentBlockLabel;
-        String statusText = resolveSyncNotificationStatus(
-                context, presenter, internetAvailable, syncing, pendingPeers);
-        String peerValue = context.getString(R.string.notification_sync_value_peers,
-                connectedPeers, pendingPeers);
-        String rateValue = Double.isNaN(blocksPerSecond) || Double.isInfinite(blocksPerSecond)
-                ? unknown
-                : context.getString(R.string.notification_sync_value_block_rate,
-                        String.format(Locale.getDefault(), "%.2f", blocksPerSecond));
-        String trafficValue = (Float.isNaN(downloadRate) || Float.isNaN(uploadRate))
-                ? unknown
-                : context.getString(R.string.notification_sync_value_traffic,
-                        formatKiBRate(downloadRate), formatKiBRate(uploadRate));
-        String pingValue = averagePing < 0L ? unknown
-                : context.getString(R.string.notification_sync_value_ping, averagePing);
-        String bestTimeValue = bestBlockTime <= 0L ? unknown
-                : DateFormat.getTimeFormat(context).format(new Date(bestBlockTime * 1000L));
-
-        // Android owns the collapsed/expanded presentation. Keep the compact
-        // summary in ContentText; BigTextStyle supplies additional text only for
-        // the expanded notification view.
-        String compactContent = context.getString(
-                R.string.notification_sync_compact_content, statusText, compactMetrics);
-        StringBuilder expandedDetails = new StringBuilder();
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_status, statusText));
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_progress_blocks, safePercent, blockTarget));
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_chain_remaining,
-                formatBlockHeight(bestChainHeight), formatBlockHeight(blocksRemaining)));
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_peers_ping, peerValue, pingValue));
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_speed, rateValue));
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_app_traffic, trafficValue));
-        appendNotificationDetail(expandedDetails, context.getString(
-                R.string.notification_sync_detail_elapsed_updated,
-                bestTimeValue, formatElapsed(elapsedSeconds)));
-        NotificationCompat.BigTextStyle expanded = new NotificationCompat.BigTextStyle()
-                .setBigContentTitle(title)
-                .bigText(expandedDetails.toString());
-
-        return new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_bitcoin_notification)
-                .setContentTitle(title)
-                .setContentText(compactContent)
-                .setStyle(expanded)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setProgress(100, compactProgress, false)
-                .setWhen(now)
-                .setShowWhen(true)
-                .setContentIntent(syncActivityPendingIntent(context))
-                .build();
-    }
-
-    private static String resolveSyncNotificationStatus(
             Context context,
-            MainActivityPresenter presenter,
-            boolean internetAvailable,
-            boolean syncing,
-            int pendingPeers) {
-        if (!syncing) {
-            return context.getString(internetAvailable
-                    ? R.string.notification_sync_status_up_to_date
-                    : R.string.notification_sync_status_up_to_date_offline);
-        }
-        if (!internetAvailable) {
-            return context.getString(R.string.notification_sync_status_no_internet);
-        }
-        if (presenter == null) {
-            return context.getString(R.string.notification_sync_status_starting);
-        }
+            int percent,
+            int currentBlock,
+            int targetBlock,
+            boolean syncing) {
+        int safePercent = Math.max(0, Math.min(100, percent));
+        String title = context.getString(R.string.app_name);
+        String content;
 
-        int state = presenter.getSyncStatusResId();
-        if (state == R.string.sync_status_reconnecting) {
-            return context.getString(R.string.notification_sync_status_reconnecting);
-        }
-        if (state == R.string.sync_status_starting) {
-            return context.getString(R.string.notification_sync_status_starting);
-        }
-        if (state == R.string.sync_status_no_peers) {
-            long recoveryWaitSeconds = presenter.getAutomaticRecoveryWaitSeconds();
-            if (recoveryWaitSeconds > 0L) {
-                return context.getString(R.string.notification_sync_status_recovery_wait,
-                        recoveryWaitSeconds);
+        if (syncing) {
+            if (targetBlock > 0) {
+                content = context.getString(
+                        R.string.notification_syncing,
+                        safePercent, currentBlock, targetBlock);
+            } else if (currentBlock > 0) {
+                content = context.getString(
+                        R.string.notification_waiting_peers,
+                        currentBlock);
+            } else {
+                content = context.getString(
+                        R.string.notification_syncing_no_target,
+                        safePercent, currentBlock);
             }
-            if (pendingPeers > 0) {
-                return context.getResources().getQuantityString(
-                        R.plurals.notification_sync_status_connecting_peers,
-                        pendingPeers,
-                        pendingPeers);
-            }
-            return context.getString(R.string.notification_sync_status_waiting_peers);
+        } else {
+            content = context.getString(
+                    R.string.notification_sync_complete, currentBlock);
         }
-        if (state == R.string.sync_status_stalled) {
-            long recoveryWaitSeconds = presenter.getAutomaticRecoveryWaitSeconds();
-            if (recoveryWaitSeconds > 0L) {
-                return context.getString(R.string.notification_sync_status_recovery_wait,
-                        recoveryWaitSeconds);
-            }
-            return context.getString(R.string.notification_sync_status_stalled);
-        }
-        if (state == R.string.sync_status_live) {
-            return context.getString(R.string.notification_sync_status_up_to_date);
-        }
-        return context.getString(R.string.notification_sync_status_syncing);
-    }
 
-    private static void appendNotificationDetail(StringBuilder target, String line) {
-        if (target.length() > 0) {
-            target.append('\n');
-        }
-        target.append(line);
-    }
+        NotificationCompat.Builder builder =
+                new NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_bitcoin_notification)
+                        .setContentTitle(title)
+                        .setContentText(content)
+                        .setOngoing(true)
+                        .setOnlyAlertOnce(true)
+                        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                        .setPriority(NotificationCompat.PRIORITY_LOW)
+                        .setProgress(100, safePercent, false);
 
-    private static String formatBlockHeight(int height) {
-        return NumberFormat.getIntegerInstance(Locale.getDefault()).format(Math.max(0, height));
-    }
-
-    private static String formatKiBRate(float rate) {
-        if (Float.isNaN(rate) || Float.isInfinite(rate) || rate < 0f) return "--";
-        return String.format(Locale.getDefault(), "%.1f", rate);
-    }
-
-    private static String formatElapsed(long totalSeconds) {
-        long hours = totalSeconds / 3600L;
-        long minutes = (totalSeconds % 3600L) / 60L;
-        long seconds = totalSeconds % 60L;
-        return String.format(Locale.getDefault(), "%02d:%02d:%02d", hours, minutes, seconds);
-    }
-
-    private static void showPausedSyncNotification(Context context) {
-        if (context == null) return;
-        Context app = context.getApplicationContext();
-        NotificationManager manager =
-                (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
-
-        SyncServiceStateStore.SyncSnapshot snapshot = SyncServiceStateStore.getSyncSnapshot(app);
-        String reason = SyncServiceStateStore.getLastStopReason(app);
-        boolean timeout = SyncServiceStateStore.REASON_TIMEOUT.equals(reason);
-        String networkName = app.getString(NetworkConfig.get(app) == BitcoinNetwork.SIGNET
-                ? R.string.notification_sync_network_signet
-                : R.string.notification_sync_network_mainnet);
-        String title = app.getString(R.string.notification_sync_title, networkName);
-        int pauseReasonRes = timeout
-                ? R.string.notification_sync_paused_reason_timeout
-                : SyncServiceStateStore.REASON_START_FAILED.equals(reason)
-                        ? R.string.notification_sync_paused_reason_start_failed
-                        : R.string.notification_sync_paused_reason_stopped;
-        String reasonText = app.getString(pauseReasonRes);
-        String unknown = app.getString(R.string.notification_sync_value_unknown);
-        int pausedPercent = snapshot != null ? snapshot.percent : 0;
-        String pausedBlock = snapshot != null
-                ? formatBlockHeight(snapshot.currentBlock) : unknown;
-        String pausedTarget = snapshot != null && snapshot.targetBlock > 0
-                ? formatBlockHeight(snapshot.targetBlock)
-                : app.getString(R.string.notification_sync_value_unknown_block);
-        String pausedMetrics = app.getString(
-                R.string.notification_sync_compact_metrics,
-                pausedPercent, pausedBlock, pausedTarget);
-        String pausedCompactContent = app.getString(
-                R.string.notification_sync_compact_content, reasonText, pausedMetrics);
-
-        StringBuilder pausedExpandedDetails = new StringBuilder();
-        appendNotificationDetail(pausedExpandedDetails, app.getString(
-                R.string.notification_sync_detail_status, reasonText));
-        if (snapshot != null && !snapshot.internetAvailable) {
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_status,
-                    app.getString(R.string.notification_sync_status_no_internet)));
-        }
-        if (snapshot != null) {
-            String pausedBlocks = snapshot.targetBlock > 0
-                    ? app.getString(R.string.notification_sync_value_block_pair,
-                            formatBlockHeight(snapshot.currentBlock),
-                            formatBlockHeight(snapshot.targetBlock))
-                    : formatBlockHeight(snapshot.currentBlock);
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_progress_blocks,
-                    snapshot.percent, pausedBlocks));
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_chain_remaining,
-                    formatBlockHeight(snapshot.bestChainHeight),
-                    formatBlockHeight(snapshot.targetBlock > 0
-                            ? Math.max(0, snapshot.targetBlock - snapshot.currentBlock) : 0)));
-
-            String peerValue = app.getString(R.string.notification_sync_value_peers,
-                    snapshot.connectedPeers, snapshot.pendingPeers);
-            String pingValue = snapshot.averagePeerPingMillis < 0L ? unknown
-                    : app.getString(R.string.notification_sync_value_ping,
-                            snapshot.averagePeerPingMillis);
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_peers_ping, peerValue, pingValue));
-
-            String blockRate = Float.isNaN(snapshot.blocksPerSecond)
-                    || Float.isInfinite(snapshot.blocksPerSecond) ? unknown
-                    : app.getString(R.string.notification_sync_value_block_rate,
-                            String.format(Locale.getDefault(), "%.2f", snapshot.blocksPerSecond));
-            String traffic = (Float.isNaN(snapshot.downloadKiBPerSecond)
-                    || Float.isNaN(snapshot.uploadKiBPerSecond)) ? unknown
-                    : app.getString(R.string.notification_sync_value_traffic,
-                            formatKiBRate(snapshot.downloadKiBPerSecond),
-                            formatKiBRate(snapshot.uploadKiBPerSecond));
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_speed, blockRate));
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_app_traffic, traffic));
-
-            String lastBlock = snapshot.bestBlockTimeSeconds <= 0L ? unknown
-                    : DateFormat.getTimeFormat(app).format(
-                            new Date(snapshot.bestBlockTimeSeconds * 1000L));
-            appendNotificationDetail(pausedExpandedDetails, app.getString(
-                    R.string.notification_sync_detail_elapsed_updated,
-                    lastBlock, formatElapsed(snapshot.elapsedSeconds)));
-        }
-        NotificationCompat.BigTextStyle expanded = new NotificationCompat.BigTextStyle()
-                .setBigContentTitle(title)
-                .bigText(pausedExpandedDetails.toString());
-
-        PendingIntent continueIntent = syncActivityPendingIntent(app);
-        Notification notification = new NotificationCompat.Builder(app, PAUSED_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_bitcoin_notification)
-                .setContentTitle(title)
-                .setContentText(pausedCompactContent)
-                .setStyle(expanded)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setOnlyAlertOnce(true)
-                .setDefaults(0)
-                .setAutoCancel(true)
-                .setOngoing(false)
-                .setProgress(100, Math.max(0, Math.min(100, pausedPercent)), false)
-                .setWhen(System.currentTimeMillis())
-                .setShowWhen(true)
-                .setContentIntent(continueIntent)
-                .addAction(new NotificationCompat.Action.Builder(
-                        R.drawable.ic_menu_sync_24dp,
-                        app.getString(R.string.notification_sync_action_continue),
-                        continueIntent).build())
-                .build();
-        manager.notify(PAUSED_NOTIFICATION_ID, notification);
+        builder.setContentIntent(mainActivityPendingIntent(context));
+        return builder.build();
     }
 
     private void createNotificationChannels() {
@@ -1251,16 +855,6 @@ public class BitcoinSyncService extends Service {
         syncChannel.setDescription(
                 getString(R.string.notification_channel_sync_description));
         manager.createNotificationChannel(syncChannel);
-
-        NotificationChannel pausedChannel = new NotificationChannel(
-                PAUSED_CHANNEL_ID,
-                getString(R.string.notification_channel_sync_paused),
-                NotificationManager.IMPORTANCE_DEFAULT);
-        pausedChannel.setDescription(
-                getString(R.string.notification_channel_sync_paused_description));
-        pausedChannel.setSound(null, null);
-        pausedChannel.enableVibration(false);
-        manager.createNotificationChannel(pausedChannel);
 
         NotificationChannel transactionChannel = new NotificationChannel(
                 TRANSACTION_CHANNEL_ID,
@@ -1278,39 +872,12 @@ public class BitcoinSyncService extends Service {
      */
     @Override
     public void onTimeout(int startId, int foregroundServiceType) {
-        // Persist the reason before requesting termination so the UI can distinguish
-        // an Android quota timeout from a network outage or a regular service stop.
-        // The last detailed snapshot is refreshed once per second. Do not query
-        // WalletAppKit here: timeout callbacks have a strict stop deadline.
-        SyncServiceStateStore.markTimedOut(this);
-        serviceRunning = false;
-        serviceStartPending = false;
-        serviceStopInProgress = true;
         // Android gives a dataSync foreground service only a few seconds to stop.
         // This service can receive multiple start requests (MainActivity, SyncActivity,
         // NetworkActivity and boot recovery), so stopSelf(startId) may refuse to stop
         // when a newer startId exists. Stop the service unconditionally and immediately;
         // onDestroy() performs best-effort asynchronous WalletAppKit and resource cleanup.
-        stopForeground(Service.STOP_FOREGROUND_REMOVE);
         stopSelf();
-        // A separate non-foreground notification survives removal of the FGS
-        // notification and gives the user a direct way back to the Sync screen.
-        showPausedSyncNotification(this);
-    }
-
-    private void captureLastKnownSyncSnapshot() {
-        MainActivityPresenter active = MainActivityPresenter.getActivePresenter();
-        if (active == null) return;
-        long now = System.currentTimeMillis();
-        long startedAt = serviceStartedAtMillis;
-        SyncServiceStateStore.saveSyncSnapshot(this,
-                active.getSyncPercent(), active.getCurrentBlock(), active.getNetworkBlock(),
-                active.getBestChainHeight(), active.getConnectedPeerCount(),
-                active.getPendingPeerCount(), lastNotificationSyncing,
-                isInternetAvailable(this), (float) active.getSyncBlocksPerSecond(),
-                notificationDownloadKiBPerSecond, notificationUploadKiBPerSecond,
-                active.getAveragePeerPingMs(), active.getBestChainTimeSeconds(),
-                startedAt <= 0L ? 0L : Math.max(0L, (now - startedAt) / 1000L), now);
     }
 
     @Override
@@ -1323,19 +890,6 @@ public class BitcoinSyncService extends Service {
     @Override
     public void onDestroy() {
         serviceDestroyed = true;
-        serviceRunning = false;
-        serviceStartPending = false;
-        serviceStopInProgress = true;
-        boolean timedOut = SyncServiceStateStore.REASON_TIMEOUT.equals(
-                SyncServiceStateStore.getLastStopReason(this));
-        if (!timedOut) {
-            captureLastKnownSyncSnapshot();
-        }
-        SyncServiceStateStore.markServiceStopped(this);
-        if (!timedOut) {
-            showPausedSyncNotification(this);
-        }
-        if (activeService == this) activeService = null;
         Handler handler = chartHandler;
         HandlerThread thread = chartThread;
         chartHandler = null;
@@ -1363,7 +917,6 @@ public class BitcoinSyncService extends Service {
                 && presenter == MainActivityPresenter.getActivePresenter()) {
             presenter.unsubscribe();
         }
-        serviceStopInProgress = false;
         super.onDestroy();
     }
 
