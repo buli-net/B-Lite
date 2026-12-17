@@ -89,13 +89,10 @@ public class BitcoinSyncService extends Service {
     private volatile long serviceStartedAtMillis;
     private volatile float notificationDownloadKiBPerSecond = Float.NaN;
     private volatile float notificationUploadKiBPerSecond = Float.NaN;
-    private volatile boolean lastNotificationSyncing = true;
-
-    // Keep the same byte-counter baseline and 1-second sampling sequence used
-    // by 19.0.3. The measured rate is shared with the foreground notification.
     private long previousChartRxBytes = -1L;
     private long previousChartTxBytes = -1L;
     private long previousChartTrafficAt;
+    private volatile boolean lastNotificationSyncing = true;
 
     // Chart collection belongs to the long-lived sync service, not SyncActivity.
     // It therefore continues while the user views another screen or the app is backgrounded.
@@ -410,9 +407,6 @@ public class BitcoinSyncService extends Service {
         chartHistoryNetwork = selected;
 
         // Do not calculate a traffic-rate sample across a Mainnet/Signet switch.
-        // Match 19.0.3: reset the shared 1-second traffic baseline when the
-        // chart history store changes network. The next sample establishes a
-        // fresh baseline for both chart and notification.
         previousChartRxBytes = -1L;
         previousChartTxBytes = -1L;
         previousChartTrafficAt = 0L;
@@ -421,13 +415,12 @@ public class BitcoinSyncService extends Service {
     }
 
     private void sampleSyncChartHistory() {
-        // Preserve the exact sampling order from working 19.0.3: resolve the
-        // presenter, initialize the network-specific history store, then read
-        // TrafficStats and calculate a raw 1-second byte delta.
+        // Keep the working 19.0.3 sampling path: the history store and active
+        // presenter must be ready before advancing the one-second byte baseline.
         MainActivityPresenter active = MainActivityPresenter.getActivePresenter();
-        if (active != null) {
-            ensureChartHistoryStore(active.getActiveNetwork());
-        }
+        if (active == null) return;
+        ensureChartHistoryStore(active.getActiveNetwork());
+        if (chartHistoryStore == null) return;
 
         long now = System.currentTimeMillis();
         long rxBytes = TrafficStats.getUidRxBytes(Process.myUid());
@@ -445,13 +438,10 @@ public class BitcoinSyncService extends Service {
         previousChartTxBytes = txBytes;
         previousChartTrafficAt = now;
 
-        // The notification displays the very same measured 1-second rate as
-        // the chart. Do not run a second sampler or advance another byte baseline.
+        // The notification receives the exact same one-second sample as the chart.
         notificationDownloadKiBPerSecond = rxRate;
         notificationUploadKiBPerSecond = txRate;
         publishDetailedSyncNotification(active, now);
-
-        if (active == null || chartHistoryStore == null) return;
 
         int current = active.getCurrentBlock();
         int target = active.getNetworkBlock();
@@ -537,10 +527,12 @@ public class BitcoinSyncService extends Service {
         int current = active == null ? 0 : active.getCurrentBlock();
         int target = active == null ? 0 : active.getNetworkBlock();
         boolean syncing = lastNotificationSyncing;
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null) return;
-        manager.notify(NOTIFICATION_ID,
-                buildSyncNotification(getApplicationContext(), percent, current, target, syncing));
+        Notification notification = buildSyncNotification(
+                getApplicationContext(), percent, current, target, syncing,
+                notificationDownloadKiBPerSecond, notificationUploadKiBPerSecond);
+        // Update the existing foreground-service notification directly. The rates
+        // are passed from this sampler; no static activeService lookup is involved.
+        startForeground(NOTIFICATION_ID, notification);
     }
 
     /**
@@ -926,6 +918,15 @@ public class BitcoinSyncService extends Service {
 
     private static Notification buildSyncNotification(
             Context context, int percent, int currentBlock, int targetBlock, boolean syncing) {
+        BitcoinSyncService service = activeService;
+        return buildSyncNotification(context, percent, currentBlock, targetBlock, syncing,
+                service == null ? Float.NaN : service.notificationDownloadKiBPerSecond,
+                service == null ? Float.NaN : service.notificationUploadKiBPerSecond);
+    }
+
+    private static Notification buildSyncNotification(
+            Context context, int percent, int currentBlock, int targetBlock, boolean syncing,
+            float downloadRate, float uploadRate) {
         int safePercent = Math.max(0, Math.min(100, percent));
         long now = System.currentTimeMillis();
         MainActivityPresenter presenter = MainActivityPresenter.getActivePresenter();
@@ -937,8 +938,6 @@ public class BitcoinSyncService extends Service {
         double blocksPerSecond = presenter == null ? Double.NaN : presenter.getSyncBlocksPerSecond();
         long averagePing = presenter == null ? -1L : presenter.getAveragePeerPingMs();
         long bestBlockTime = presenter == null ? 0L : presenter.getBestChainTimeSeconds();
-        float downloadRate = service == null ? Float.NaN : service.notificationDownloadKiBPerSecond;
-        float uploadRate = service == null ? Float.NaN : service.notificationUploadKiBPerSecond;
         long startedAt = service == null ? 0L : service.serviceStartedAtMillis;
         long elapsedSeconds = startedAt <= 0L ? 0L : Math.max(0L, (now - startedAt) / 1000L);
         boolean internetAvailable = isInternetAvailable(context);
