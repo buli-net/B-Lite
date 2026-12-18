@@ -2717,7 +2717,7 @@ Tổng cuối kỳ: %9$s</string>
     <string name="report_transaction_data_note">Bao gồm toàn bộ giao dịch mà ví đang hoạt động biết đến, mã giao dịch, thông tin chi tiết và dữ liệu giao dịch thô. Dữ liệu này có thể tiết lộ hoạt động của ví và mối liên hệ giữa các địa chỉ.</string>
     <string name="report_wallet_dump_label">bản dump chẩn đoán ví</string>
     <string name="report_transaction_data_label">toàn bộ dữ liệu giao dịch của ví đang hoạt động</string>
-    <string name="report_attachment_list_separator"> và </string>
+    <string name="report_attachment_list_separator">\u0020và\u0020</string>
     <string name="report_sensitive_confirm_title">Xác nhận tệp đính kèm nhạy cảm</string>
     <string name="report_sensitive_confirm_message">Bạn đã chọn %1$s. Các tệp này có thể tiết lộ thông tin liên quan đến ví. Chúng sẽ được tạo cục bộ và chỉ đính kèm vào thao tác chia sẻ mà bạn xác nhận. Tiếp tục?</string>
     <string name="report_sensitive_confirm_continue">TIẾP TỤC</string>
