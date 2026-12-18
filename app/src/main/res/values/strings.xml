@@ -2775,7 +2775,7 @@ Final balance: %9$s</string>
     <string name="report_transaction_data_label">all transaction data from the active wallet</string>
     <string name="report_attachment_list_separator">\u0020and\u0020</string>
     <string name="report_include_heap_dump">Attach Java heap dump (large and sensitive)</string>
-    <string name="report_heap_dump_note">Captures the app's current Java heap when you create the report. The raw file may be hundreds of MB and can contain wallet secrets or personal data. The compressed attachment is limited to 20 MB. Select only when requested by support; a dump cannot be captured retroactively from a previous crash.</string>
+    <string name="report_heap_dump_note">Captures the app\'s current Java heap when you create the report. The raw file may be hundreds of MB and can contain wallet secrets or personal data. The compressed attachment is limited to 20 MB. Select only when requested by support; a dump cannot be captured retroactively from a previous crash.</string>
     <string name="report_heap_dump_label">Java heap dump</string>
     <string name="report_sensitive_confirm_title">Confirm sensitive attachments</string>
     <string name="report_sensitive_confirm_message">You selected %1$s. These files can reveal wallet-related information. They will be prepared locally and attached only to the share action you approve. Continue?</string>
