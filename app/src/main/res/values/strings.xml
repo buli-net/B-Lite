@@ -2773,7 +2773,7 @@ Final balance: %9$s</string>
     <string name="report_transaction_data_note">Includes every transaction known to the active wallet, transaction IDs, transaction details, and raw transaction data. This can reveal wallet activity and address relationships.</string>
     <string name="report_wallet_dump_label">wallet diagnostic dump</string>
     <string name="report_transaction_data_label">all transaction data from the active wallet</string>
-    <string name="report_attachment_list_separator"> and </string>
+    <string name="report_attachment_list_separator">\u0020and\u0020</string>
     <string name="report_sensitive_confirm_title">Confirm sensitive attachments</string>
     <string name="report_sensitive_confirm_message">You selected %1$s. These files can reveal wallet-related information. They will be prepared locally and attached only to the share action you approve. Continue?</string>
     <string name="report_sensitive_confirm_continue">Continue</string>
