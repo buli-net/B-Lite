@@ -2190,8 +2190,7 @@ public class MainActivityPresenter
 
                 DiagnosticLogger.logApp("wallet_restore_stage", "stage=read_backup_file");
                 try (InputStream input =
-                             ((android.content.Context) view)
-                                     .getContentResolver()
+                             applicationContext.getContentResolver()
                                      .openInputStream(backupUri);
                      FileOutputStream output =
                              new FileOutputStream(incomingBackupFile)) {
