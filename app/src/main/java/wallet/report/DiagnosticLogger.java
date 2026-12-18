@@ -46,6 +46,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import wallet.main.R;
+
 /** Bounded local diagnostics for application, sync, memory and process exits. */
 public final class DiagnosticLogger {
     private static final String PREFS = "diagnostic_state";
