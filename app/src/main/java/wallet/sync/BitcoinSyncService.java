@@ -61,7 +61,7 @@ import wallet.report.DiagnosticLogger;
  */
 public class BitcoinSyncService extends Service {
 
-    private static final String CHANNEL_ID = "bitcoin_sync_v2";
+    private static final String CHANNEL_ID = "bitcoin_sync";
     private static final String TRANSACTION_CHANNEL_ID = "bitcoin_transactions";
     private static final int NOTIFICATION_ID = 1001;
     private static final String PREFS_NOTIFICATIONS = "transaction_notifications";
@@ -1007,8 +1007,8 @@ public class BitcoinSyncService extends Service {
                         .setContentText(compactText)
                         .setStyle(new NotificationCompat.BigTextStyle().bigText(details))
                         .setOnlyAlertOnce(true)
-                        .setCategory(NotificationCompat.CATEGORY_STATUS)
-                        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                        .setPriority(NotificationCompat.PRIORITY_LOW)
                         // Keep the notification visible after the foreground service exits.
                         .setOngoing(true)
                         .setProgress(100, safePercent, false);
@@ -1062,15 +1062,9 @@ public class BitcoinSyncService extends Service {
         NotificationChannel syncChannel = new NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_sync),
-                NotificationManager.IMPORTANCE_DEFAULT);
+                NotificationManager.IMPORTANCE_LOW);
         syncChannel.setDescription(
                 getString(R.string.notification_channel_sync_description));
-        // Keep the same native notification template as the other status notifications,
-        // but do not emit sound, vibration, lights, or launcher badges for each sync update.
-        syncChannel.setSound(null, null);
-        syncChannel.enableVibration(false);
-        syncChannel.enableLights(false);
-        syncChannel.setShowBadge(false);
         manager.createNotificationChannel(syncChannel);
 
         NotificationChannel transactionChannel = new NotificationChannel(
