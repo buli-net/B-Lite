@@ -105,11 +105,14 @@ public final class AcceptBluetoothService extends Service {
         Intent stop = new Intent(this, AcceptBluetoothService.class).setAction("wallet.action.STOP_BLUETOOTH_PAYMENTS");
         android.app.PendingIntent stopIntent = android.app.PendingIntent.getService(this, 2308, stop,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+        String content = getString(R.string.bluetooth_receiver_notification_text);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_bitcoin_notification)
                 .setContentTitle(getString(R.string.bluetooth_receiver_notification_title))
-                .setContentText(getString(R.string.bluetooth_receiver_notification_text))
+                .setContentText(content)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(content))
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .addAction(android.R.drawable.ic_media_pause, getString(R.string.bluetooth_receiver_stop), stopIntent)
