@@ -1007,8 +1007,8 @@ public class BitcoinSyncService extends Service {
                         .setContentText(compactText)
                         .setStyle(new NotificationCompat.BigTextStyle().bigText(details))
                         .setOnlyAlertOnce(true)
-                        .setCategory(NotificationCompat.CATEGORY_STATUS)
-                        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                        .setPriority(NotificationCompat.PRIORITY_LOW)
                         // Keep the notification visible after the foreground service exits.
                         .setOngoing(true)
                         .setProgress(100, safePercent, false);
