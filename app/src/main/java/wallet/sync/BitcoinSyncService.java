@@ -73,6 +73,11 @@ public class BitcoinSyncService extends Service {
     private static final int SYNC_STOP_REASON_ANDROID_TIMEOUT = 1;
     public static final String ACTION_CONTINUE_SYNC = "wallet.sync.action.CONTINUE_SYNC";
 
+    // A dataSync foreground-service start can be rejected after Android has
+    // exhausted the app's rolling background time quota. Treat that as a paused
+    // sync state instead of allowing the exception from onCreate() to crash the app.
+    private boolean foregroundStartRejected;
+
     // Shared notification snapshot. The service updates these values from the same
     // one-second TrafficStats sample used by the sync chart.
     private static volatile float notificationRxRateKbPerSecond = Float.NaN;
@@ -114,9 +119,58 @@ public class BitcoinSyncService extends Service {
     };
 
     public static void start(Context context) {
-        Intent intent = new Intent(context.getApplicationContext(), BitcoinSyncService.class);
         Context app = context.getApplicationContext();
-        app.startForegroundService(intent);
+        Intent intent = new Intent(app, BitcoinSyncService.class);
+        try {
+            app.startForegroundService(intent);
+        } catch (RuntimeException error) {
+            if (!isDataSyncTimeLimitExhausted(error)) {
+                throw error;
+            }
+            handleDataSyncTimeLimitExhausted(app, "startForegroundService", error);
+        }
+    }
+
+    private static boolean isDataSyncTimeLimitExhausted(RuntimeException error) {
+        return error != null
+                && "android.app.ForegroundServiceStartNotAllowedException"
+                        .equals(error.getClass().getName())
+                && error.getMessage() != null
+                && error.getMessage().contains(
+                        "Time limit already exhausted for foreground service type dataSync");
+    }
+
+    private static void handleDataSyncTimeLimitExhausted(
+            Context context, String stage, RuntimeException error) {
+        saveSyncStoppedState(context, SYNC_STOP_REASON_ANDROID_TIMEOUT);
+        DiagnosticLogger.logSync("foreground_start_rejected", "stage=" + stage
+                + ", exception=" + error.getClass().getSimpleName());
+        createNotificationChannels(context);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) {
+            try {
+                manager.notify(NOTIFICATION_ID,
+                        buildSyncNotification(context, 0, 0, 0, false));
+            } catch (RuntimeException notificationError) {
+                DiagnosticLogger.recordNonFatal(
+                        "sync_service", "publish_quota_paused_notification", notificationError);
+            }
+        }
+    }
+
+    private boolean startForegroundSafely(String stage) {
+        try {
+            startForeground(NOTIFICATION_ID,
+                    buildSyncNotification(this, 0, 0, 0, true));
+            return true;
+        } catch (RuntimeException error) {
+            if (!isDataSyncTimeLimitExhausted(error)) {
+                throw error;
+            }
+            foregroundStartRejected = true;
+            handleDataSyncTimeLimitExhausted(this, stage, error);
+            return false;
+        }
     }
 
     /** Returns whether Android Doze is allowed to restrict this app. */
@@ -199,8 +253,10 @@ public class BitcoinSyncService extends Service {
         notificationSessionStartedAtElapsedRealtime = SystemClock.elapsedRealtime();
         notificationRxRateKbPerSecond = Float.NaN;
         notificationTxRateKbPerSecond = Float.NaN;
-        createNotificationChannels();
-        startForeground(NOTIFICATION_ID, buildSyncNotification(this, 0, 0, 0, true));
+        createNotificationChannels(this);
+        if (!startForegroundSafely("onCreate")) {
+            return;
+        }
         chartThread = new HandlerThread("sync-chart-history");
         chartThread.start();
         chartHandler = new Handler(chartThread.getLooper());
@@ -216,12 +272,19 @@ public class BitcoinSyncService extends Service {
                 + ", flags=" + flags + ", action="
                 + (intent == null ? "none" : String.valueOf(intent.getAction())));
         DiagnosticLogger.logMemorySnapshot("sync_service_start_requested");
+        if (foregroundStartRejected) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         // A new service start means the user or the app has resumed synchronization.
         // Clear the persisted stopped state before publishing the active notification.
         clearSyncStoppedState(this);
         // Keep the service foreground whenever Android recreates it. The service
         // owns WalletAppKit; Activities are only UI clients.
-        startForeground(NOTIFICATION_ID, buildSyncNotification(this, 0, 0, 0, true));
+        if (!startForegroundSafely("onStartCommand")) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         acquireSyncWakeLock();
         registerNetworkCallback();
         ensureWalletPresenter();
@@ -1054,25 +1117,25 @@ public class BitcoinSyncService extends Service {
                 hours, minutes, remainder);
     }
 
-    private void createNotificationChannels() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
+    private static void createNotificationChannels(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) {
             return;
         }
         NotificationChannel syncChannel = new NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.notification_channel_sync),
+                context.getString(R.string.notification_channel_sync),
                 NotificationManager.IMPORTANCE_LOW);
         syncChannel.setDescription(
-                getString(R.string.notification_channel_sync_description));
+                context.getString(R.string.notification_channel_sync_description));
         manager.createNotificationChannel(syncChannel);
 
         NotificationChannel transactionChannel = new NotificationChannel(
                 TRANSACTION_CHANNEL_ID,
-                getString(R.string.notification_channel_transactions),
+                context.getString(R.string.notification_channel_transactions),
                 NotificationManager.IMPORTANCE_DEFAULT);
         transactionChannel.setDescription(
-                getString(R.string.notification_channel_transactions_description));
+                context.getString(R.string.notification_channel_transactions_description));
         manager.createNotificationChannel(transactionChannel);
     }
 
