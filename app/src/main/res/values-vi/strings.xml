@@ -1849,7 +1849,6 @@ Loại thẻ: %2$s</string>
     <string name="forwarding_activity_idle_detail">Khi phát hiện giao dịch nhận, tiến trình xác nhận và giao dịch chuyển tiếp sẽ xuất hiện tại đây.</string>
     <string name="forwarding_activity_idle_title">Chưa có hoạt động chuyển tiếp</string>
     <string name="forwarding_activity_incoming_tx">Giao dịch nhận (TXID)</string>
-    <string name="forwarding_activity_outgoing_confirmation_count">Xác nhận giao dịch chuyển tiếp: %1$d / %2$d</string>
     <string name="forwarding_activity_outgoing_tx">Giao dịch chuyển tiếp (TXID)</string>
     <string name="forwarding_activity_pending_confirmation_detail">Các peer đã chuyển tiếp giao dịch, nhưng giao dịch chưa được xác nhận trong block. Ứng dụng ví tiếp tục theo dõi cùng TXID và không tạo giao dịch thay thế chỉ vì quá trình đồng bộ bắt đầu lại.</string>
     <string name="forwarding_activity_pending_confirmation_title">Đang chờ xác nhận blockchain</string>
