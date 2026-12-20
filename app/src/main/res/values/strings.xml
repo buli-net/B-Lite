@@ -1900,7 +1900,6 @@ Tag type: %2$s</string>
     <string name="forwarding_activity_idle_detail">When an incoming transaction is detected, its confirmation progress and forwarding transaction will appear here.</string>
     <string name="forwarding_activity_idle_title">No forwarding activity yet</string>
     <string name="forwarding_activity_incoming_tx">Incoming transaction (TXID)</string>
-    <string name="forwarding_activity_outgoing_confirmation_count">Forwarding transaction confirmations: %1$d / %2$d</string>
     <string name="forwarding_activity_outgoing_tx">Forwarding transaction (TXID)</string>
     <string name="forwarding_activity_pending_confirmation_detail">Peers have relayed the transaction, but it is not confirmed in a block yet. The wallet will keep tracking the same TXID and will not create a replacement just because synchronization restarts.</string>
     <string name="forwarding_activity_pending_confirmation_title">Awaiting blockchain confirmation</string>
