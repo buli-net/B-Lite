@@ -530,10 +530,11 @@ public final class DeviceMonitorActivity extends BaseActivity {
                     appStorageScanRunning.set(false);
                 }
                 if (activityDestroyed) return;
+                final AppStorageInfo storageInfo = result;
                 handler.post(() -> {
                     if (activityDestroyed) return;
-                    latestAppStorageInfo = result;
-                    updateAppStorageViews(result);
+                    latestAppStorageInfo = storageInfo;
+                    updateAppStorageViews(storageInfo);
                     renderCharts();
                 });
             });
