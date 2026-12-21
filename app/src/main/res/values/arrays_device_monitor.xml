@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="device_monitor_chart_time_ranges">
+        <item>@string/device_monitor_chart_range_1_minute</item>
+        <item>@string/device_monitor_chart_range_5_minutes</item>
+        <item>@string/device_monitor_chart_range_15_minutes</item>
+    </string-array>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Settings: display denomination choices for Bitcoin amounts. -->
+    <string-array name="currency_unit_options">
+        <item>@string/currency_unit_unit_option_btc</item>
+        <item>@string/currency_unit_unit_option_mbtc</item>
+        <item>@string/currency_unit_unit_option_ubtc</item>
+        <item>@string/currency_unit_unit_option_sat</item>
+    </string-array>
+
+    <!-- App update: minimum and selectable periodic background-check intervals. -->
+    <string-array name="app_update_interval_options">
+        <item>@string/app_update_interval_option_15_minutes</item>
+        <item>@string/app_update_interval_option_30_minutes</item>
+        <item>@string/app_update_interval_option_1_hour</item>
+        <item>@string/app_update_interval_option_3_hours</item>
+        <item>@string/app_update_interval_option_6_hours_default</item>
+        <item>@string/app_update_interval_option_12_hours</item>
+        <item>@string/app_update_interval_option_24_hours</item>
+    </string-array>
+
+</resources>
