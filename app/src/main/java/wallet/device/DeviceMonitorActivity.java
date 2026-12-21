@@ -298,7 +298,7 @@ public final class DeviceMonitorActivity extends BaseActivity {
         }
         int brightness = readScreenBrightnessPercentRaw();
         if (brightness >= 0) {
-            screenBrightness.setText(getString(R.string.device_monitor_percent_value, brightness));
+            screenBrightness.setText(getString(R.string.device_monitor_percent_value, (float) brightness));
         } else {
             screenBrightness.setText(R.string.device_monitor_unavailable);
         }
