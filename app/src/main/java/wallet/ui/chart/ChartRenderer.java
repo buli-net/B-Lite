@@ -7,6 +7,9 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /** Rendering engine shared by every chart in the application. */
@@ -212,46 +215,126 @@ public final class ChartRenderer {
                         data.getFormatter().formatValue(view.getContext(), latest)));
             }
         }
-        return widest <= 0f ? 0f : Math.min(view.getWidth() * 0.34f, widest + style.dp(14));
+        // Reserve space for the marker, value text, badge padding and connector.
+        return widest <= 0f ? 0f : Math.min(view.getWidth() * 0.34f, widest + style.dp(32));
     }
 
     private void drawLatestValueLabels(Canvas canvas, View view, ChartData data, ChartStyle style) {
         if (!data.shouldShowLatestValues()) return;
-        float minimumY = graphTop + style.dp(8);
-        float previousY = Float.NEGATIVE_INFINITY;
+
+        final float boxHeight = style.dp(15);
+        final float horizontalPadding = style.dp(4);
+        final float markerSlot = style.dp(8);
+        final float labelLeft = graphRight + style.dp(8);
+        final float maximumBoxWidth = Math.max(0f,
+                view.getWidth() - labelLeft - style.dp(4));
+        final float topLimit = graphTop + boxHeight / 2f + style.dp(1);
+        final float bottomLimit = graphBottom - boxHeight / 2f - style.dp(1);
+        List<LatestValueLabel> labels = new ArrayList<>();
+
         for (int seriesIndex = 0; seriesIndex < data.getSeries().size(); seriesIndex++) {
             ChartSeries item = data.getSeries().get(seriesIndex);
             int latestIndex = latestFiniteIndex(item);
             if (latestIndex < 0) continue;
+
             double value = item.valueAt(latestIndex);
-            float y = yForValue(value);
-            if (previousY != Float.NEGATIVE_INFINITY && y < previousY + style.dp(17)) {
-                y = previousY + style.dp(17);
-            }
-            y = Math.min(y, graphBottom - style.dp(7));
-            y = Math.max(minimumY, y);
-            previousY = y;
-            String label = data.getFormatter().formatValue(view.getContext(), value);
+            String text = data.getFormatter().formatValue(view.getContext(), value);
             configureText(style, 9, style.getSeriesColor(seriesIndex), Paint.Align.LEFT, Paint.Style.FILL);
-            float horizontalPadding = style.dp(4);
-            float boxHeight = style.dp(15);
-            float boxWidth = Math.min(graphRight + style.dp(2) < view.getWidth()
-                    ? view.getWidth() - graphRight - style.dp(4) : 0f,
-                    paint.measureText(label) + horizontalPadding * 2);
-            if (boxWidth <= 0f) continue;
-            rect.set(graphRight + style.dp(3), y - boxHeight / 2f,
-                    graphRight + style.dp(3) + boxWidth, y + boxHeight / 2f);
+            float boxWidth = Math.min(maximumBoxWidth,
+                    paint.measureText(text) + horizontalPadding * 2f + markerSlot);
+            if (boxWidth <= markerSlot + horizontalPadding * 2f) continue;
+
+            LatestValueLabel label = new LatestValueLabel();
+            label.seriesIndex = seriesIndex;
+            label.text = text;
+            label.boxWidth = boxWidth;
+            label.pointX = xForIndex(latestIndex, data, style);
+            label.pointY = clamp(yForValue(value), graphTop, graphBottom);
+            label.labelY = label.pointY;
+            labels.add(label);
+        }
+        if (labels.isEmpty()) return;
+
+        // Preserve endpoint order so the leader lines never cross. Each badge is moved only
+        // as far as needed, while reserving room for all remaining badges inside the plot.
+        Collections.sort(labels, new Comparator<LatestValueLabel>() {
+            @Override
+            public int compare(LatestValueLabel first, LatestValueLabel second) {
+                return Float.compare(first.pointY, second.pointY);
+            }
+        });
+        float minimumSeparation = boxHeight + style.dp(3);
+        float availableHeight = Math.max(0f, bottomLimit - topLimit);
+        if (labels.size() > 1 && minimumSeparation * (labels.size() - 1) > availableHeight) {
+            minimumSeparation = availableHeight / (labels.size() - 1);
+        }
+        for (int i = 0; i < labels.size(); i++) {
+            LatestValueLabel label = labels.get(i);
+            float lowerBound = i == 0 ? topLimit
+                    : labels.get(i - 1).labelY + minimumSeparation;
+            float upperBound = bottomLimit - (labels.size() - 1 - i) * minimumSeparation;
+            label.labelY = clamp(label.pointY, lowerBound, upperBound);
+        }
+
+        // Draw the fine, series-colored leaders first. A displaced badge is therefore visibly
+        // connected to its own line endpoint instead of appearing to belong to another series.
+        for (LatestValueLabel label : labels) {
+            drawLatestValueLeader(canvas, style, label, labelLeft);
+        }
+
+        for (LatestValueLabel label : labels) {
+            rect.set(labelLeft, label.labelY - boxHeight / 2f,
+                    labelLeft + label.boxWidth, label.labelY + boxHeight / 2f);
             paint.setColor(style.getBackground());
             paint.setStyle(Paint.Style.FILL);
             canvas.drawRoundRect(rect, style.dp(2), style.dp(2), paint);
-            paint.setColor(style.getSeriesColor(seriesIndex));
+            paint.setColor(style.getSeriesColor(label.seriesIndex));
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(style.dp(0.8f));
             canvas.drawRoundRect(rect, style.dp(2), style.dp(2), paint);
-            configureText(style, 9, style.getSeriesColor(seriesIndex), Paint.Align.LEFT, Paint.Style.FILL);
-            canvas.drawText(fitText(label, boxWidth - horizontalPadding * 2),
-                    rect.left + horizontalPadding, y + style.sp(3), paint);
+
+            // Repeat the same marker shape used by this series in the chart and legend.
+            drawMarker(canvas, style, label.seriesIndex,
+                    rect.left + horizontalPadding + markerSlot / 2f,
+                    label.labelY, style.dp(2.2f));
+            configureText(style, 9, style.getSeriesColor(label.seriesIndex),
+                    Paint.Align.LEFT, Paint.Style.FILL);
+            float textWidth = Math.max(0f, label.boxWidth - horizontalPadding * 2f - markerSlot);
+            canvas.drawText(fitText(label.text, textWidth),
+                    rect.left + horizontalPadding + markerSlot,
+                    label.labelY + style.sp(3), paint);
         }
+    }
+
+    private void drawLatestValueLeader(Canvas canvas, ChartStyle style,
+                                       LatestValueLabel label, float labelLeft) {
+        float endX = labelLeft;
+        float startX = Math.min(label.pointX + style.dp(2.5f), endX - style.dp(2));
+        Path leader = new Path();
+        leader.moveTo(startX, label.pointY);
+        if (Math.abs(label.labelY - label.pointY) > style.dp(1)) {
+            float bendX = Math.min(endX - style.dp(2), startX + style.dp(5));
+            leader.lineTo(bendX, label.pointY);
+            leader.lineTo(endX, label.labelY);
+        } else {
+            leader.lineTo(endX, label.labelY);
+        }
+
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(style.dp(0.75f));
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setPathEffect(null);
+        paint.setColor(style.getSeriesColor(label.seriesIndex));
+        canvas.drawPath(leader, paint);
+    }
+
+    private static final class LatestValueLabel {
+        int seriesIndex;
+        String text;
+        float boxWidth;
+        float pointX;
+        float pointY;
+        float labelY;
     }
 
     private double latestFiniteValue(ChartSeries series) {
