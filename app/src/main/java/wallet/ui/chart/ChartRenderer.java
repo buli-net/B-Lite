@@ -29,7 +29,7 @@ public final class ChartRenderer {
     private int legendRows;
 
     public void draw(Canvas canvas, View view, ChartData data, ChartStyle style,
-                     int selectedIndex) {
+                     int selectedIndex, long selectedTimeMillis) {
         if (data == null || !data.hasFiniteValues()) {
             drawEmpty(canvas, view, data, style);
             return;
@@ -79,22 +79,30 @@ public final class ChartRenderer {
         drawLatestValueLabels(canvas, view, data, style);
         drawXAxisLabels(canvas, view, data, style);
         if (selectedIndex >= 0 && selectedIndex < data.getPointCount()) {
-            drawSelection(canvas, view, data, style, selectedIndex);
+            drawSelection(canvas, view, data, style, selectedIndex, selectedTimeMillis);
         }
     }
 
     public int indexAt(float touchX, ChartData data) {
         int count = data == null ? 0 : data.getPointCount();
         if (count <= 0 || graphRight <= graphLeft) return -1;
+        if (data.hasTimestamps() && data.getRangeEndMillis() > data.getRangeStartMillis()) {
+            return selectTimeIndex(timeAt(touchX, data), data.getTimestamps(), data);
+        }
         float clamped = clamp(touchX, graphLeft, graphRight);
         double fraction = (clamped - graphLeft) / Math.max(1f, graphRight - graphLeft);
-        if (data.hasTimestamps() && data.getRangeEndMillis() > data.getRangeStartMillis()) {
-            long requested = data.getRangeStartMillis()
-                    + (long) (fraction * (data.getRangeEndMillis() - data.getRangeStartMillis()));
-            long[] times = data.getTimestamps();
-            return selectTimeIndex(requested, times, data);
-        }
         return Math.round((float) fraction * Math.max(0, count - 1));
+    }
+
+    /** Returns the exact time represented by a horizontal touch position on the plot. */
+    public long timeAt(float touchX, ChartData data) {
+        if (data == null || !data.hasTimestamps()) return -1L;
+        long start = data.getRangeStartMillis();
+        long end = data.getRangeEndMillis();
+        if (end <= start || graphRight <= graphLeft) return -1L;
+        float clamped = clamp(touchX, graphLeft, graphRight);
+        double fraction = (clamped - graphLeft) / Math.max(1f, graphRight - graphLeft);
+        return start + Math.round(fraction * (end - start));
     }
 
     public int nearestIndexForTime(long time, ChartData data) {
@@ -642,8 +650,13 @@ public final class ChartRenderer {
     }
 
     private void drawSelection(Canvas canvas, View view, ChartData data, ChartStyle style,
-                               int selectedIndex) {
-        float x = xForIndex(selectedIndex, data, style);
+                               int selectedIndex, long selectedTimeMillis) {
+        boolean hasFreeTimeSelection = data.hasTimestamps() && selectedTimeMillis > 0L
+                && data.getRangeEndMillis() > data.getRangeStartMillis()
+                && data.getTimeSelectionPolicy() == ChartData.TimeSelectionPolicy.PREVIOUS_OR_EQUAL;
+        float x = hasFreeTimeSelection
+                ? xForTime(selectedTimeMillis, data)
+                : xForIndex(selectedIndex, data, style);
         if (x < graphLeft || x > graphRight) return;
 
         List<SelectionTooltipRow> rows = new ArrayList<>();
@@ -658,7 +671,9 @@ public final class ChartRenderer {
             rows.add(new SelectionTooltipRow(seriesIndex, value, label));
         }
 
-        String xLabel = data.getFormatter().formatX(view.getContext(), data, selectedIndex, true);
+        String xLabel = hasFreeTimeSelection
+                ? data.getFormatter().formatTime(view.getContext(), data, selectedTimeMillis, true)
+                : data.getFormatter().formatX(view.getContext(), data, selectedIndex, true);
         float lineHeight = style.dp(13);
         float padding = style.dp(7);
         float horizontalMargin = style.dp(4);
@@ -784,17 +799,22 @@ public final class ChartRenderer {
     }
 
     private float xForIndex(int index, ChartData data, ChartStyle style) {
-        long start = data.getRangeStartMillis();
-        long end = data.getRangeEndMillis();
-        if (data.hasTimestamps() && end > start) {
-            long time = data.timestampAt(index);
-            if (time > 0L) {
-                double fraction = Math.max(0d, Math.min(1d, (time - start) / (double) (end - start)));
-                return graphLeft + (float) fraction * (graphRight - graphLeft);
-            }
+        long time = data.timestampAt(index);
+        if (data.hasTimestamps() && time > 0L
+                && data.getRangeEndMillis() > data.getRangeStartMillis()) {
+            return xForTime(time, data);
         }
         int count = Math.max(1, data.getPointCount());
         return graphLeft + (graphRight - graphLeft) * index / Math.max(1f, count - 1f);
+    }
+
+    private float xForTime(long timeMillis, ChartData data) {
+        long start = data.getRangeStartMillis();
+        long end = data.getRangeEndMillis();
+        if (end <= start) return graphLeft;
+        double fraction = Math.max(0d, Math.min(1d,
+                (timeMillis - start) / (double) (end - start)));
+        return graphLeft + (float) fraction * (graphRight - graphLeft);
     }
 
     private float yForValue(double value) {
