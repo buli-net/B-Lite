@@ -154,9 +154,14 @@ public final class ChartRenderer {
             }
             drawSeriesSample(canvas, style, i, x, y - style.dp(3), style.dp(12));
             x += style.dp(19);
+            // Marker type 4 uses STROKE. Restore filled text before drawing the legend label.
+            paint.setStyle(Paint.Style.FILL);
+            paint.setPathEffect(null);
             paint.setColor(style.getSecondaryText());
-            canvas.drawText(label, x, y, paint);
-            x += paint.measureText(label) + style.dp(14);
+            float labelWidth = Math.max(0f, maxRight - x - style.dp(14));
+            String visibleLabel = fitText(label, labelWidth);
+            canvas.drawText(visibleLabel, x, y, paint);
+            x += paint.measureText(visibleLabel) + style.dp(14);
         }
         return rows;
     }
@@ -640,24 +645,54 @@ public final class ChartRenderer {
                                int selectedIndex) {
         float x = xForIndex(selectedIndex, data, style);
         if (x < graphLeft || x > graphRight) return;
+
+        List<SelectionTooltipRow> rows = new ArrayList<>();
+        for (int seriesIndex = 0;
+             seriesIndex < data.getSeries().size() && rows.size() < MAX_TOOLTIP_SERIES;
+             seriesIndex++) {
+            ChartSeries series = data.getSeries().get(seriesIndex);
+            double value = series.valueAt(selectedIndex);
+            if (!Double.isFinite(value)) continue;
+            String label = series.getLabel().isEmpty() ? "" : series.getLabel() + ": ";
+            label += data.getFormatter().formatValue(view.getContext(), value);
+            rows.add(new SelectionTooltipRow(seriesIndex, value, label));
+        }
+
+        String xLabel = data.getFormatter().formatX(view.getContext(), data, selectedIndex, true);
+        float lineHeight = style.dp(13);
+        float padding = style.dp(7);
+        float horizontalMargin = style.dp(4);
+        float availableWidth = Math.max(style.dp(40), view.getWidth() - horizontalMargin * 2f);
+
+        // Measure the actual tooltip content instead of reserving a fixed fraction of the chart.
+        configureText(style, 9, style.getPrimaryText(), Paint.Align.LEFT, Paint.Style.FILL);
+        float contentWidth = paint.measureText(xLabel);
+        for (SelectionTooltipRow row : rows) {
+            contentWidth = Math.max(contentWidth, paint.measureText(row.label));
+        }
+        float boxWidth = Math.min(availableWidth,
+                Math.max(style.dp(72), contentWidth + padding * 2f));
+        float boxHeight = padding * 2f + lineHeight * (1 + rows.size());
+        float boxLeft = clamp(x - boxWidth / 2f, horizontalMargin,
+                view.getWidth() - boxWidth - horizontalMargin);
+        float boxTop = graphTop + style.dp(2);
+
+        // The selection cursor and selected data points belong to the chart layer.
+        // Draw them first so the opaque tooltip surface covers them wherever they overlap.
         paint.setColor(style.getGrid());
         paint.setStrokeWidth(style.dp(1));
         paint.setStyle(Paint.Style.STROKE);
+        paint.setPathEffect(null);
         canvas.drawLine(x, graphTop, x, graphBottom, paint);
-        int rows = 1;
-        for (ChartSeries item : data.getSeries()) {
-            if (Double.isFinite(item.valueAt(selectedIndex))) rows++;
+        for (SelectionTooltipRow row : rows) {
+            drawMarker(canvas, style, row.seriesIndex, x,
+                    yForValue(row.value), style.dp(3.5f));
         }
-        rows = Math.min(rows, MAX_TOOLTIP_SERIES + 1);
-        float lineHeight = style.dp(13);
-        float padding = style.dp(7);
-        float boxWidth = Math.min(view.getWidth() - style.dp(8), view.getWidth() * 0.78f);
-        float boxHeight = padding * 2 + lineHeight * rows;
-        float boxLeft = clamp(x - boxWidth / 2f, style.dp(4), view.getWidth() - boxWidth - style.dp(4));
-        float boxTop = graphTop + style.dp(2);
+
         rect.set(boxLeft, boxTop, boxLeft + boxWidth, boxTop + boxHeight);
-        paint.setColor(style.getBackground());
+        paint.setColor(withAlpha(style.getBackground(), 255));
         paint.setStyle(Paint.Style.FILL);
+        paint.setPathEffect(null);
         canvas.drawRoundRect(rect, style.dp(3), style.dp(3), paint);
         paint.setColor(style.getGrid());
         paint.setStyle(Paint.Style.STROKE);
@@ -665,20 +700,29 @@ public final class ChartRenderer {
 
         configureText(style, 9, style.getPrimaryText(), Paint.Align.LEFT, Paint.Style.FILL);
         float baseline = boxTop + padding + style.sp(9);
-        String xLabel = data.getFormatter().formatX(view.getContext(), data, selectedIndex, true);
-        canvas.drawText(fitText(xLabel, boxWidth - padding * 2), boxLeft + padding, baseline, paint);
+        float textWidth = Math.max(0f, boxWidth - padding * 2f);
+        canvas.drawText(fitText(xLabel, textWidth), boxLeft + padding, baseline, paint);
         baseline += lineHeight;
-        for (int s = 0; s < data.getSeries().size() && s < MAX_TOOLTIP_SERIES; s++) {
-            ChartSeries line = data.getSeries().get(s);
-            double value = line.valueAt(selectedIndex);
-            if (!Double.isFinite(value)) continue;
-            paint.setColor(style.getSeriesColor(s));
-            String label = line.getLabel().isEmpty() ? "" : line.getLabel() + ": ";
-            label += data.getFormatter().formatValue(view.getContext(), value);
-            canvas.drawText(fitText(label, boxWidth - padding * 2),
-                    boxLeft + padding, baseline, paint);
+        for (SelectionTooltipRow row : rows) {
+            // Series colors distinguish rows, while FILL keeps even the plus-marker series
+            // text readable after its marker has switched the shared Paint to STROKE.
+            paint.setStyle(Paint.Style.FILL);
+            paint.setPathEffect(null);
+            paint.setColor(style.getSeriesColor(row.seriesIndex));
+            canvas.drawText(fitText(row.label, textWidth), boxLeft + padding, baseline, paint);
             baseline += lineHeight;
-            drawMarker(canvas, style, s, x, yForValue(value), style.dp(3.5f));
+        }
+    }
+
+    private static final class SelectionTooltipRow {
+        final int seriesIndex;
+        final double value;
+        final String label;
+
+        SelectionTooltipRow(int seriesIndex, double value, String label) {
+            this.seriesIndex = seriesIndex;
+            this.value = value;
+            this.label = label;
         }
     }
 
