@@ -696,6 +696,8 @@ public final class ChartRenderer {
         canvas.drawRoundRect(rect, style.dp(3), style.dp(3), paint);
         paint.setColor(style.getGrid());
         paint.setStyle(Paint.Style.STROKE);
+        // Keep the tooltip outline as subtle as the value-label outlines.
+        paint.setStrokeWidth(style.dp(0.8f));
         canvas.drawRoundRect(rect, style.dp(3), style.dp(3), paint);
 
         configureText(style, 9, style.getPrimaryText(), Paint.Align.LEFT, Paint.Style.FILL);
