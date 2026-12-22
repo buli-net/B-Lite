@@ -547,6 +547,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
+                    android:baselineAligned="false"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                 >
@@ -579,7 +580,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1.1"
                         android:orientation="vertical"
-                        android:paddingStart="12dp"
+                        android:paddingStart="12dp" android:paddingEnd="0dp"
                     >
                         <TextView
                             android:layout_width="wrap_content"
@@ -669,12 +670,12 @@
                     android:layout_marginTop="10dp"
                     android:orientation="horizontal"
                 >
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="10dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="0dp" android:paddingEnd="10dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/device_monitor_battery_temperature_label" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
                         <TextView android:id="@+id/deviceMonitorBatteryTemperature" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/device_monitor_unavailable" android:textColor="?android:attr/textColorPrimary" android:textSize="15sp" android:textStyle="bold" />
                     </LinearLayout>
                     <View android:layout_width="1dp" android:layout_height="34dp" android:background="?android:attr/listDivider" />
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="0dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/device_monitor_battery_voltage_label" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
                         <TextView android:id="@+id/deviceMonitorBatteryVoltage" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/device_monitor_unavailable" android:textColor="?android:attr/textColorPrimary" android:textSize="15sp" android:textStyle="bold" />
                     </LinearLayout>
@@ -686,12 +687,12 @@
                     android:layout_marginTop="12dp"
                     android:orientation="horizontal"
                 >
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="10dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="0dp" android:paddingEnd="10dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/device_monitor_battery_current_label" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
                         <TextView android:id="@+id/deviceMonitorBatteryCurrent" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/device_monitor_unavailable" android:textColor="?android:attr/textColorPrimary" android:textSize="15sp" android:textStyle="bold" />
                     </LinearLayout>
                     <View android:layout_width="1dp" android:layout_height="34dp" android:background="?android:attr/listDivider" />
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="0dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/device_monitor_battery_average_current_label" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
                         <TextView android:id="@+id/deviceMonitorBatteryAverageCurrent" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/device_monitor_unavailable" android:textColor="?android:attr/textColorPrimary" android:textSize="15sp" android:textStyle="bold" />
                     </LinearLayout>
@@ -703,12 +704,12 @@
                     android:layout_marginTop="12dp"
                     android:orientation="horizontal"
                 >
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="10dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="0dp" android:paddingEnd="10dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/device_monitor_battery_charge_counter_label" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
                         <TextView android:id="@+id/deviceMonitorBatteryChargeCounter" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/device_monitor_unavailable" android:textColor="?android:attr/textColorPrimary" android:textSize="15sp" android:textStyle="bold" />
                     </LinearLayout>
                     <View android:layout_width="1dp" android:layout_height="34dp" android:background="?android:attr/listDivider" />
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="0dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/device_monitor_battery_power_label" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
                         <TextView android:id="@+id/deviceMonitorBatteryPower" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="@string/device_monitor_unavailable" android:textColor="?android:attr/textColorPrimary" android:textSize="15sp" android:textStyle="bold" />
                     </LinearLayout>
