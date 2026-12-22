@@ -1399,7 +1399,7 @@ public final class DeviceMonitorActivity extends BaseActivity {
                     return new StorageInfo(total, free, total - free);
                 }
             }
-        } catch (RuntimeException ignored) {
+        } catch (IOException | RuntimeException ignored) {
         }
         try {
             StatFs stat = new StatFs(Environment.getDataDirectory().getAbsolutePath());
