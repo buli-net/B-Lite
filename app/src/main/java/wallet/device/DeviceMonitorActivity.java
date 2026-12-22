@@ -408,7 +408,7 @@ public final class DeviceMonitorActivity extends BaseActivity {
         batteryAverageCurrent.setText(battery.averageCurrentMicroamps != Integer.MIN_VALUE
                 ? getString(R.string.device_monitor_current_value, battery.averageCurrentMicroamps / 1000f)
                 : getString(R.string.device_monitor_unavailable));
-        batteryChargeCounter.setText(battery.chargeCounterMicroampHours > 0
+        batteryChargeCounter.setText(battery.chargeCounterMicroampHours != Integer.MIN_VALUE
                 ? getString(R.string.device_monitor_charge_counter_value,
                         battery.chargeCounterMicroampHours / 1000f)
                 : getString(R.string.device_monitor_unavailable));
@@ -513,8 +513,10 @@ public final class DeviceMonitorActivity extends BaseActivity {
                     BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
             result.averageCurrentMicroamps = batteryManager.getIntProperty(
                     BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE);
-            result.chargeCounterMicroampHours = batteryManager.getIntProperty(
+            int chargeCounter = batteryManager.getIntProperty(
                     BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+            result.chargeCounterMicroampHours = chargeCounter > 0
+                    ? chargeCounter : Integer.MIN_VALUE;
         }
         return result;
     }
@@ -575,10 +577,16 @@ public final class DeviceMonitorActivity extends BaseActivity {
     }
 
     private long externalAppStorageSize() {
+        File[] filesDirectories = getExternalFilesDirs(null);
+        File[] cacheDirectories = getExternalCacheDirs();
+        if (!hasStorageDirectory(filesDirectories)
+                || !hasStorageDirectory(cacheDirectories)) {
+            return -1L;
+        }
+
         long total = 0L;
-        File[][] directories = {getExternalFilesDirs(null), getExternalCacheDirs()};
+        File[][] directories = {filesDirectories, cacheDirectories};
         for (File[] group : directories) {
-            if (group == null) continue;
             for (File directory : group) {
                 if (directory == null) continue;
                 String state = Environment.getExternalStorageState(directory);
@@ -592,6 +600,14 @@ public final class DeviceMonitorActivity extends BaseActivity {
             }
         }
         return total;
+    }
+
+    private static boolean hasStorageDirectory(File[] directories) {
+        if (directories == null) return false;
+        for (File directory : directories) {
+            if (directory != null) return true;
+        }
+        return false;
     }
 
     private static long directorySize(File directory) {
