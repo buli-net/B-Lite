@@ -65,9 +65,15 @@ public class ChartView extends View {
                 : chartData;
         if (preserveSelection && data.hasTimestamps()) {
             selectedIndex = renderer.nearestIndexForTime(previousSelectedTime, data);
-            selectedTimeMillis = selectedIndex >= 0
-                    ? renderer.selectedTimeAt(selectedIndex, data) : -1L;
-            if (selectedIndex < 0) removeCallbacks(hideSelectionRunnable);
+            if (selectedIndex >= 0) {
+                selectedTimeMillis = data.getTimeSelectionPolicy()
+                        == ChartData.TimeSelectionPolicy.PREVIOUS_OR_EQUAL
+                        ? previousSelectedTime
+                        : renderer.selectedTimeAt(selectedIndex, data);
+            } else {
+                selectedTimeMillis = -1L;
+                removeCallbacks(hideSelectionRunnable);
+            }
         } else {
             selectedIndex = -1;
             selectedTimeMillis = -1L;
@@ -108,7 +114,7 @@ public class ChartView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (style == null) style = ChartStyle.from(getContext());
-        renderer.draw(canvas, this, data, style, selectedIndex);
+        renderer.draw(canvas, this, data, style, selectedIndex, selectedTimeMillis);
     }
 
     @Override
@@ -151,8 +157,15 @@ public class ChartView extends View {
 
     private void selectAt(float x) {
         selectedIndex = renderer.indexAt(x, data);
-        selectedTimeMillis = selectedIndex >= 0
-                ? renderer.selectedTimeAt(selectedIndex, data) : -1L;
+        if (selectedIndex < 0) {
+            selectedTimeMillis = -1L;
+        } else if (data.hasTimestamps()
+                && data.getTimeSelectionPolicy() == ChartData.TimeSelectionPolicy.PREVIOUS_OR_EQUAL) {
+            // Step-series values come from the previous sample, while the cursor follows touch time.
+            selectedTimeMillis = renderer.timeAt(x, data);
+        } else {
+            selectedTimeMillis = renderer.selectedTimeAt(selectedIndex, data);
+        }
         invalidate();
     }
 
