@@ -2777,7 +2777,7 @@ Tổng cuối kỳ: %9$s</string>
     <!-- Trình giám sát thiết bị: thông tin hệ thống và biểu đồ trực tiếp, không cần root. -->
     <string name="device_monitor_menu_title">Giám sát thiết bị</string>
     <string name="device_monitor_title">Giám sát thiết bị</string>
-    <string name="device_monitor_live_information">Thông tin thiết bị trực tiếp · Không cần root</string>
+    <string name="device_monitor_live_information">Thông tin thiết bị trực tiếp</string>
     <string name="device_monitor_chart_time_range_label">Khoảng thời gian biểu đồ</string>
     <string name="device_monitor_waiting_for_sample">Đang thu thập thông tin thiết bị…</string>
     <string name="device_monitor_unavailable">Không khả dụng</string>
