@@ -64,6 +64,9 @@ public class CalculatorActivity extends BaseActivity {
     private static final String PREF_CURRENCY_SELECTION_LOCALE = "interest_currency_selection_locale";
     private static final String CURRENCY_SELECTION_SOURCE_USER = "user";
     private static final String PREF_SCENARIOS = "interest_scenarios";
+    private static final String PREF_STANDARD_MEMORY = "standard_memory";
+    private static final String PREF_STANDARD_HISTORY = "standard_history";
+    private static final int MAX_STANDARD_HISTORY = 100;
     private static final String[] PREFERRED_CURRENCY_CODES = {
             "USD", "VND", "EUR", "GBP", "JPY", "CNY", "KRW", "THB", "IDR", "INR",
             "CAD", "AUD", "CHF", "SGD", "MYR", "PHP", "BRL", "MXN", "ARS", "CLP",
@@ -81,8 +84,13 @@ public class CalculatorActivity extends BaseActivity {
     private Button interestTab;
     private TextView expressionView;
     private TextView calculatorResultView;
+    private TextView calculatorMemoryIndicator;
+    private Button calculatorHistoryButton;
     private String calculatorExpression = "";
     private boolean justEvaluated;
+    private BigDecimal calculatorMemory = BigDecimal.ZERO;
+    private boolean calculatorMemorySet;
+    private final List<HistoryEntry> calculatorHistory = new ArrayList<>();
 
     private EditText principalInput;
     private EditText rateInput;
@@ -140,6 +148,7 @@ public class CalculatorActivity extends BaseActivity {
                 .remove(PREF_CURRENCY_SELECTION_LOCALE)
                 .apply();
         loadScenarios();
+        loadStandardCalculatorState();
         initializeViews();
         restoreUiState(state);
         updateDateLabels();
@@ -291,6 +300,10 @@ public class CalculatorActivity extends BaseActivity {
         interestTab = findViewById(R.id.calculatorInterestTab);
         expressionView = findViewById(R.id.calculatorExpression);
         calculatorResultView = findViewById(R.id.calculatorResult);
+        calculatorMemoryIndicator = findViewById(R.id.calculatorMemoryIndicator);
+        calculatorHistoryButton = findViewById(R.id.calculatorHistoryButton);
+        calculatorHistoryButton.setOnClickListener(view -> showCalculatorHistory());
+        updateCalculatorMemoryIndicator();
 
         standardTab.setOnClickListener(view -> showPanel(false));
         interestTab.setOnClickListener(view -> showPanel(true));
@@ -301,10 +314,16 @@ public class CalculatorActivity extends BaseActivity {
 
     private void bindStandardPanel() {
         int[] keyIds = {
+                R.id.calculatorKeyClearEntry,
                 R.id.calculatorKeyClear,
+                R.id.calculatorKeyBackspace,
+                R.id.calculatorKeyPercent,
+                R.id.calculatorKeyDivide,
                 R.id.calculatorKeyOpenParenthesis,
                 R.id.calculatorKeyCloseParenthesis,
-                R.id.calculatorKeyDivide,
+                R.id.calculatorKeyReciprocal,
+                R.id.calculatorKeySquare,
+                R.id.calculatorKeySquareRoot,
                 R.id.calculatorKey7,
                 R.id.calculatorKey8,
                 R.id.calculatorKey9,
@@ -320,8 +339,6 @@ public class CalculatorActivity extends BaseActivity {
                 R.id.calculatorKeySign,
                 R.id.calculatorKey0,
                 R.id.calculatorKeyDecimal,
-                R.id.calculatorKeyPercent,
-                R.id.calculatorKeyBackspace,
                 R.id.calculatorKeyEquals
         };
         for (int keyId : keyIds) {
@@ -331,6 +348,22 @@ public class CalculatorActivity extends BaseActivity {
                 if (tag instanceof String) handleCalculatorKey((String) tag);
             });
         }
+
+        int[] memoryButtonIds = {
+                R.id.calculatorKeyMemoryClear,
+                R.id.calculatorKeyMemoryRecall,
+                R.id.calculatorKeyMemoryAdd,
+                R.id.calculatorKeyMemorySubtract,
+                R.id.calculatorKeyMemoryStore
+        };
+        for (int buttonId : memoryButtonIds) {
+            Button button = findViewById(buttonId);
+            button.setOnClickListener(view -> {
+                Object tag = view.getTag();
+                if (tag instanceof String) handleCalculatorMemory((String) tag);
+            });
+        }
+
         Button decimalButton = findViewById(R.id.calculatorKeyDecimal);
         char decimalSeparator = DecimalFormatSymbols.getInstance(locale).getDecimalSeparator();
         decimalButton.setText(String.valueOf(decimalSeparator));
@@ -489,6 +522,10 @@ public class CalculatorActivity extends BaseActivity {
             calculatorResultView.setText(R.string.calculator_zero);
             return;
         }
+        if ("clear_entry".equals(key)) {
+            clearCalculatorEntry();
+            return;
+        }
         if ("backspace".equals(key)) {
             if (justEvaluated) calculatorExpression = "";
             else if (!calculatorExpression.isEmpty()) {
@@ -507,10 +544,15 @@ public class CalculatorActivity extends BaseActivity {
                 expressionView.setText(getString(R.string.calculator_expression_equals, displayExpression(before)));
                 calculatorResultView.setText(formatCalculatorNumber(result));
                 justEvaluated = true;
+                saveCalculatorHistory(displayExpression(before), result);
             } catch (RuntimeException ex) {
                 calculatorResultView.setText(R.string.calculator_invalid_expression);
                 justEvaluated = false;
             }
+            return;
+        }
+        if ("reciprocal".equals(key) || "square".equals(key) || "square_root".equals(key)) {
+            applyUnaryCalculatorOperation(key);
             return;
         }
         if ("sign".equals(key)) {
@@ -571,6 +613,247 @@ public class CalculatorActivity extends BaseActivity {
         calculatorExpression += value;
         calculatorResultView.setText(displayExpression(calculatorExpression));
         expressionView.setText("");
+    }
+
+    private void clearCalculatorEntry() {
+        if (justEvaluated) {
+            calculatorExpression = "";
+            justEvaluated = false;
+        } else if (!calculatorExpression.isEmpty()) {
+            int end = calculatorExpression.length();
+            while (end > 0 && calculatorExpression.charAt(end - 1) == '%') end--;
+            int start = end;
+            while (start > 0) {
+                char c = calculatorExpression.charAt(start - 1);
+                if ((c >= '0' && c <= '9') || c == '.') start--;
+                else break;
+            }
+            if (start == end && end > 0 && "+-*/".indexOf(calculatorExpression.charAt(end - 1)) >= 0) {
+                start = end - 1;
+            } else if (start == end && end > 0 && calculatorExpression.charAt(end - 1) == ')') {
+                int depth = 0;
+                int open = -1;
+                for (int i = end - 1; i >= 0; i--) {
+                    char c = calculatorExpression.charAt(i);
+                    if (c == ')') depth++;
+                    else if (c == '(' && --depth == 0) {
+                        open = i;
+                        break;
+                    }
+                }
+                if (open >= 0) start = open;
+            }
+            if (start > 0 && calculatorExpression.charAt(start - 1) == '-') {
+                boolean unary = start - 1 == 0
+                        || "+-*/(".indexOf(calculatorExpression.charAt(start - 2)) >= 0;
+                if (unary) start--;
+            }
+            calculatorExpression = calculatorExpression.substring(0, start);
+        }
+        updateCalculatorExpressionDisplay();
+        expressionView.setText("");
+    }
+
+    private void applyUnaryCalculatorOperation(String operation) {
+        try {
+            BigDecimal value = currentCalculatorValue();
+            if (value == null) throw new IllegalArgumentException();
+            String operand = displayExpression(calculatorExpression);
+            BigDecimal result;
+            String historyExpression;
+            if ("reciprocal".equals(operation)) {
+                result = BigDecimal.ONE.divide(value, MC);
+                historyExpression = getString(R.string.calculator_reciprocal_expression, operand);
+            } else if ("square".equals(operation)) {
+                result = value.multiply(value, MC);
+                historyExpression = getString(R.string.calculator_square_expression, operand);
+            } else {
+                if (value.signum() < 0) throw new ArithmeticException();
+                result = squareRoot(value);
+                historyExpression = getString(R.string.calculator_square_root_expression, operand);
+            }
+            calculatorExpression = result.stripTrailingZeros().toPlainString();
+            expressionView.setText(getString(R.string.calculator_expression_equals, historyExpression));
+            calculatorResultView.setText(formatCalculatorNumber(result));
+            justEvaluated = true;
+            saveCalculatorHistory(historyExpression, result);
+        } catch (RuntimeException ex) {
+            calculatorResultView.setText(R.string.calculator_math_error);
+            justEvaluated = false;
+        }
+    }
+
+    private BigDecimal squareRoot(BigDecimal value) {
+        if (value.signum() < 0) throw new ArithmeticException();
+        if (value.signum() == 0) return BigDecimal.ZERO;
+        int magnitude = value.precision() - value.scale() - 1;
+        BigDecimal estimate = BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(magnitude, 2));
+        BigDecimal two = BigDecimal.valueOf(2);
+        for (int i = 0; i < MC.getPrecision() * 2 + 10; i++) {
+            BigDecimal next = estimate.add(value.divide(estimate, MC), MC).divide(two, MC);
+            if (next.compareTo(estimate) == 0) return next.stripTrailingZeros();
+            estimate = next;
+        }
+        return estimate.stripTrailingZeros();
+    }
+
+    private BigDecimal currentCalculatorValue() {
+        if (calculatorExpression.trim().isEmpty()) return BigDecimal.ZERO;
+        try {
+            return new ExpressionParser(calculatorExpression).parse();
+        } catch (RuntimeException ignored) {
+            int end = calculatorExpression.length();
+            while (end > 0 && calculatorExpression.charAt(end - 1) == '%') end--;
+            int start = end;
+            while (start > 0) {
+                char c = calculatorExpression.charAt(start - 1);
+                if ((c >= '0' && c <= '9') || c == '.') start--;
+                else break;
+            }
+            if (start == end) return null;
+            if (start > 0 && calculatorExpression.charAt(start - 1) == '-') {
+                boolean unary = start - 1 == 0
+                        || "+-*/(".indexOf(calculatorExpression.charAt(start - 2)) >= 0;
+                if (unary) start--;
+            }
+            try {
+                return new BigDecimal(calculatorExpression.substring(start, end), MC);
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+    }
+
+    private void handleCalculatorMemory(String action) {
+        if ("memory_clear".equals(action)) {
+            calculatorMemory = BigDecimal.ZERO;
+            calculatorMemorySet = false;
+        } else if ("memory_recall".equals(action)) {
+            String value = calculatorMemory.stripTrailingZeros().toPlainString();
+            if (justEvaluated) calculatorExpression = "";
+            if (!calculatorExpression.isEmpty()) {
+                char last = calculatorExpression.charAt(calculatorExpression.length() - 1);
+                if ((last >= '0' && last <= '9') || last == ')' || last == '%') {
+                    calculatorExpression += "*";
+                }
+            }
+            calculatorExpression += value;
+            justEvaluated = false;
+            calculatorResultView.setText(displayExpression(calculatorExpression));
+            expressionView.setText("");
+            return;
+        } else {
+            BigDecimal value = currentCalculatorValue();
+            if (value == null) return;
+            if ("memory_add".equals(action)) calculatorMemory = calculatorMemory.add(value, MC);
+            else if ("memory_subtract".equals(action)) calculatorMemory = calculatorMemory.subtract(value, MC);
+            else if ("memory_store".equals(action)) calculatorMemory = value;
+            calculatorMemorySet = true;
+        }
+        preferences.edit()
+                .putString(PREF_STANDARD_MEMORY, calculatorMemory.toPlainString())
+                .putBoolean("standard_memory_set", calculatorMemorySet)
+                .apply();
+        updateCalculatorMemoryIndicator();
+    }
+
+    private void updateCalculatorMemoryIndicator() {
+        if (calculatorMemoryIndicator != null) {
+            calculatorMemoryIndicator.setVisibility(calculatorMemorySet ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void loadStandardCalculatorState() {
+        try {
+            calculatorMemory = new BigDecimal(preferences.getString(PREF_STANDARD_MEMORY, "0"), MC);
+        } catch (RuntimeException ex) {
+            calculatorMemory = BigDecimal.ZERO;
+        }
+        calculatorMemorySet = preferences.getBoolean("standard_memory_set", false);
+        calculatorHistory.clear();
+        try {
+            JSONArray saved = new JSONArray(preferences.getString(PREF_STANDARD_HISTORY, "[]"));
+            for (int i = 0; i < saved.length(); i++) {
+                JSONObject item = saved.optJSONObject(i);
+                if (item == null) continue;
+                String expression = item.optString("expression", "");
+                String result = item.optString("result", "");
+                String rawResult = item.optString("rawResult", "");
+                if (!expression.isEmpty() && !result.isEmpty() && !rawResult.isEmpty()) {
+                    calculatorHistory.add(new HistoryEntry(expression, result, rawResult));
+                }
+            }
+        } catch (JSONException ignored) {
+            calculatorHistory.clear();
+        }
+    }
+
+    private void saveCalculatorHistory(String expression, BigDecimal result) {
+        String rawResult = result.stripTrailingZeros().toPlainString();
+        calculatorHistory.add(0, new HistoryEntry(expression, formatCalculatorNumber(result), rawResult));
+        while (calculatorHistory.size() > MAX_STANDARD_HISTORY) {
+            calculatorHistory.remove(calculatorHistory.size() - 1);
+        }
+        JSONArray saved = new JSONArray();
+        for (HistoryEntry entry : calculatorHistory) {
+            JSONObject item = new JSONObject();
+            try {
+                item.put("expression", entry.expression);
+                item.put("result", entry.result);
+                item.put("rawResult", entry.rawResult);
+                saved.put(item);
+            } catch (JSONException ignored) { }
+        }
+        preferences.edit().putString(PREF_STANDARD_HISTORY, saved.toString()).apply();
+    }
+
+    private void showCalculatorHistory() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(R.string.calculator_history_title)
+                .setPositiveButton(R.string.calculator_close, (dialog, which) -> dialog.dismiss());
+        if (calculatorHistory.isEmpty()) {
+            builder.setMessage(R.string.calculator_history_empty);
+        } else {
+            ArrayAdapter<HistoryEntry> adapter = new ArrayAdapter<HistoryEntry>(
+                    this, android.R.layout.simple_list_item_2, calculatorHistory) {
+                @Override
+                public View getView(int position, View convertView, ViewGroup parent) {
+                    View row = super.getView(position, convertView, parent);
+                    HistoryEntry entry = getItem(position);
+                    TextView expression = row.findViewById(android.R.id.text1);
+                    TextView result = row.findViewById(android.R.id.text2);
+                    if (entry != null) {
+                        expression.setText(entry.expression);
+                        result.setText(entry.result);
+                    }
+                    return row;
+                }
+            };
+            builder.setAdapter(adapter, (dialog, which) -> {
+                HistoryEntry entry = calculatorHistory.get(which);
+                calculatorExpression = entry.rawResult;
+                expressionView.setText(getString(R.string.calculator_expression_equals, entry.expression));
+                calculatorResultView.setText(entry.result);
+                justEvaluated = true;
+            });
+            builder.setNegativeButton(R.string.calculator_history_clear, (dialog, which) -> {
+                calculatorHistory.clear();
+                preferences.edit().remove(PREF_STANDARD_HISTORY).apply();
+            });
+        }
+        builder.show();
+    }
+
+    private static final class HistoryEntry {
+        final String expression;
+        final String result;
+        final String rawResult;
+
+        HistoryEntry(String expression, String result, String rawResult) {
+            this.expression = expression;
+            this.result = result;
+            this.rawResult = rawResult;
+        }
     }
 
     private void updateCalculatorExpressionDisplay() {
