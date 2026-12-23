@@ -53,6 +53,11 @@
                 android:title="@string/sign_verify_message_menu"
                 android:icon="@drawable/ic_menu_sign_message_24dp"
              />
+            <item
+                android:id="@+id/menuForwardingService"
+                android:title="@string/forwarding_service_menu"
+                android:icon="@drawable/ic_menu_forwarding_24dp"
+             />
         </menu>
     </item>
     <item
@@ -151,11 +156,7 @@
                      />
                 </menu>
             </item>
-            <item
-                android:id="@+id/menuForwardingService"
-                android:title="@string/forwarding_service_menu"
-                android:icon="@drawable/ic_menu_forwarding_24dp"
-             />
+
         </menu>
     </item>
     <item
