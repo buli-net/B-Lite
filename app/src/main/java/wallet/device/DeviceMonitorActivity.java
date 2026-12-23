@@ -114,6 +114,7 @@ public final class DeviceMonitorActivity extends BaseActivity {
     private TextView screenBrightness;
     private TextView screenOrientation;
     private TextView storageUsed;
+    private TextView storageUsagePercent;
     private TextView storageAvailable;
     private TextView storageTotal;
     private TextView storageVolumes;
@@ -288,6 +289,7 @@ public final class DeviceMonitorActivity extends BaseActivity {
         screenBrightness = findViewById(R.id.deviceMonitorScreenBrightness);
         screenOrientation = findViewById(R.id.deviceMonitorScreenOrientation);
         storageUsed = findViewById(R.id.deviceMonitorStorageUsed);
+        storageUsagePercent = findViewById(R.id.deviceMonitorStorageUsagePercent);
         storageAvailable = findViewById(R.id.deviceMonitorStorageAvailable);
         storageTotal = findViewById(R.id.deviceMonitorStorageTotal);
         storageVolumes = findViewById(R.id.deviceMonitorStorageVolumes);
@@ -501,8 +503,12 @@ public final class DeviceMonitorActivity extends BaseActivity {
             storageUsed.setText(formatStorageBytes(storage.usedBytes));
             storageAvailable.setText(formatStorageBytes(storage.availableBytes));
             storageTotal.setText(formatStorageBytes(storage.totalBytes));
+            float storageUsagePercentValue = clampPercent(
+                    100f * storage.usedBytes / (float) storage.totalBytes);
+            storageUsagePercent.setText(getString(R.string.device_monitor_percent_value,
+                    storageUsagePercentValue));
         } else {
-            setUnavailable(storageUsed, storageAvailable, storageTotal);
+            setUnavailable(storageUsed, storageAvailable, storageTotal, storageUsagePercent);
         }
 
         NetworkInfo network = readNetworkInfo(elapsed);
