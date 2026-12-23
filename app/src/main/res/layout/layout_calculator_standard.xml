@@ -15,7 +15,41 @@
         android:orientation="vertical"
         android:padding="16dp"
     >
-
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+        >
+            <TextView
+                android:id="@+id/calculatorMemoryIndicator"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/calculator_memory_indicator"
+                android:contentDescription="@string/calculator_memory_indicator_description"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+            />
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1"
+            />
+            <Button
+                android:id="@+id/calculatorHistoryButton"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/calculator_history"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+            />
+        </LinearLayout>
         <TextView
             android:id="@+id/calculatorExpression"
             android:layout_width="match_parent"
@@ -25,8 +59,7 @@
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="14sp"
             android:textIsSelectable="true"
-         />
-
+        />
         <TextView
             android:id="@+id/calculatorResult"
             android:layout_width="match_parent"
@@ -38,7 +71,7 @@
             android:textSize="34sp"
             android:textStyle="bold"
             android:textIsSelectable="true"
-         />
+        />
     </LinearLayout>
 
     <LinearLayout
@@ -53,57 +86,212 @@
             android:orientation="horizontal"
         >
             <Button
+                android:id="@+id/calculatorKeyMemoryClear"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="memory_clear"
+                android:text="@string/calculator_memory_clear"
+                android:contentDescription="@string/calculator_memory_clear_description"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeyMemoryRecall"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="memory_recall"
+                android:text="@string/calculator_memory_recall"
+                android:contentDescription="@string/calculator_memory_recall_description"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeyMemoryAdd"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="memory_add"
+                android:text="@string/calculator_memory_add"
+                android:contentDescription="@string/calculator_memory_add_description"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeyMemorySubtract"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="memory_subtract"
+                android:text="@string/calculator_memory_subtract"
+                android:contentDescription="@string/calculator_memory_subtract_description"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeyMemoryStore"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="memory_store"
+                android:text="@string/calculator_memory_store"
+                android:contentDescription="@string/calculator_memory_store_description"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+            />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+        >
+            <Button
+                android:id="@+id/calculatorKeyClearEntry"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="clear_entry"
+                android:text="@string/calculator_clear_entry"
+                android:contentDescription="@string/calculator_clear_entry_description"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+            />
+            <Button
                 android:id="@+id/calculatorKeyClear"
                 style="@style/WalletSecondaryButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:tag="clear"
                 android:text="@string/calculator_clear_all"
                 android:contentDescription="@string/calculator_key_clear_description"
                 android:textAllCaps="false"
-                android:textSize="21sp"
-             />
+                android:textSize="15sp"
+            />
             <Button
-                android:id="@+id/calculatorKeyOpenParenthesis"
+                android:id="@+id/calculatorKeyBackspace"
                 style="@style/WalletSecondaryButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_margin="3dp"
                 android:layout_weight="1"
-                android:tag="open_parenthesis"
-                android:text="@string/calculator_key_open_parenthesis"
-                android:contentDescription="@string/calculator_key_open_parenthesis_description"
+                android:tag="backspace"
+                android:text="@string/calculator_key_backspace"
+                android:contentDescription="@string/calculator_key_backspace_description"
                 android:textAllCaps="false"
-                android:textSize="21sp"
-             />
+                android:textSize="19sp"
+            />
             <Button
-                android:id="@+id/calculatorKeyCloseParenthesis"
+                android:id="@+id/calculatorKeyPercent"
                 style="@style/WalletSecondaryButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_margin="3dp"
                 android:layout_weight="1"
-                android:tag="close_parenthesis"
-                android:text="@string/calculator_key_close_parenthesis"
-                android:contentDescription="@string/calculator_key_close_parenthesis_description"
+                android:tag="percent"
+                android:text="@string/calculator_key_percent"
+                android:contentDescription="@string/calculator_key_percent_description"
                 android:textAllCaps="false"
-                android:textSize="21sp"
-             />
+                android:textSize="19sp"
+            />
             <Button
                 android:id="@+id/calculatorKeyDivide"
                 style="@style/WalletSecondaryButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:tag="divide"
                 android:text="@string/calculator_key_divide"
                 android:contentDescription="@string/calculator_key_divide_description"
                 android:textAllCaps="false"
-                android:textSize="21sp"
-             />
+                android:textSize="19sp"
+            />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+        >
+            <Button
+                android:id="@+id/calculatorKeyOpenParenthesis"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="open_parenthesis"
+                android:text="@string/calculator_key_open_parenthesis"
+                android:contentDescription="@string/calculator_key_open_parenthesis_description"
+                android:textAllCaps="false"
+                android:textSize="18sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeyCloseParenthesis"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="close_parenthesis"
+                android:text="@string/calculator_key_close_parenthesis"
+                android:contentDescription="@string/calculator_key_close_parenthesis_description"
+                android:textAllCaps="false"
+                android:textSize="18sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeyReciprocal"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="reciprocal"
+                android:text="@string/calculator_key_reciprocal"
+                android:contentDescription="@string/calculator_key_reciprocal_description"
+                android:textAllCaps="false"
+                android:textSize="17sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeySquare"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="square"
+                android:text="@string/calculator_key_square"
+                android:contentDescription="@string/calculator_key_square_description"
+                android:textAllCaps="false"
+                android:textSize="17sp"
+            />
+            <Button
+                android:id="@+id/calculatorKeySquareRoot"
+                style="@style/WalletSecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:tag="square_root"
+                android:text="@string/calculator_key_square_root"
+                android:contentDescription="@string/calculator_key_square_root_description"
+                android:textAllCaps="false"
+                android:textSize="17sp"
+            />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -122,7 +310,7 @@
                 android:contentDescription="@string/calculator_digit_7"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey8"
                 style="@style/WalletSecondaryButton"
@@ -135,7 +323,7 @@
                 android:contentDescription="@string/calculator_digit_8"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey9"
                 style="@style/WalletSecondaryButton"
@@ -148,7 +336,7 @@
                 android:contentDescription="@string/calculator_digit_9"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKeyMultiply"
                 style="@style/WalletSecondaryButton"
@@ -161,7 +349,7 @@
                 android:contentDescription="@string/calculator_key_multiply_description"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -180,7 +368,7 @@
                 android:contentDescription="@string/calculator_digit_4"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey5"
                 style="@style/WalletSecondaryButton"
@@ -193,7 +381,7 @@
                 android:contentDescription="@string/calculator_digit_5"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey6"
                 style="@style/WalletSecondaryButton"
@@ -206,7 +394,7 @@
                 android:contentDescription="@string/calculator_digit_6"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKeySubtract"
                 style="@style/WalletSecondaryButton"
@@ -219,7 +407,7 @@
                 android:contentDescription="@string/calculator_key_subtract_description"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -238,7 +426,7 @@
                 android:contentDescription="@string/calculator_digit_1"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey2"
                 style="@style/WalletSecondaryButton"
@@ -251,7 +439,7 @@
                 android:contentDescription="@string/calculator_digit_2"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey3"
                 style="@style/WalletSecondaryButton"
@@ -264,7 +452,7 @@
                 android:contentDescription="@string/calculator_digit_3"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKeyAdd"
                 style="@style/WalletSecondaryButton"
@@ -277,7 +465,7 @@
                 android:contentDescription="@string/calculator_key_add_description"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -296,7 +484,7 @@
                 android:contentDescription="@string/calculator_key_sign_description"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKey0"
                 style="@style/WalletSecondaryButton"
@@ -309,7 +497,7 @@
                 android:contentDescription="@string/calculator_digit_0"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKeyDecimal"
                 style="@style/WalletSecondaryButton"
@@ -322,49 +510,7 @@
                 android:contentDescription="@string/calculator_key_decimal_description"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
-            <Button
-                android:id="@+id/calculatorKeyPercent"
-                style="@style/WalletSecondaryButton"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:tag="percent"
-                android:text="@string/calculator_key_percent"
-                android:contentDescription="@string/calculator_key_percent_description"
-                android:textAllCaps="false"
-                android:textSize="21sp"
-             />
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-        >
-            <Button
-                android:id="@+id/calculatorKeyBackspace"
-                style="@style/WalletSecondaryButton"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:tag="backspace"
-                android:text="@string/calculator_key_backspace"
-                android:contentDescription="@string/calculator_key_backspace_description"
-                android:textAllCaps="false"
-                android:textSize="21sp"
-             />
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-             />
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-             />
+            />
             <Button
                 android:id="@+id/calculatorKeyEquals"
                 style="@style/WalletSecondaryButton"
@@ -377,7 +523,7 @@
                 android:contentDescription="@string/calculator_key_equals_description"
                 android:textAllCaps="false"
                 android:textSize="21sp"
-             />
+            />
         </LinearLayout>
     </LinearLayout>
 
@@ -392,5 +538,5 @@
         android:text="@string/calculator_standard_hint"
         android:textColor="?android:attr/textColorSecondary"
         android:textSize="13sp"
-     />
+    />
 </LinearLayout>
