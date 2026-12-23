@@ -2833,7 +2833,7 @@ Final balance: %9$s</string>
     <!-- Device monitor: non-root system metrics and live chart labels. -->
     <string name="device_monitor_menu_title">Device monitor</string>
     <string name="device_monitor_title">Device monitor</string>
-    <string name="device_monitor_live_information">Live device information · No root required</string>
+    <string name="device_monitor_live_information">Live device information</string>
     <string name="device_monitor_chart_time_range_label">Chart time range</string>
     <string name="device_monitor_waiting_for_sample">Collecting device information…</string>
     <string name="device_monitor_unavailable">Unavailable</string>
