@@ -1833,7 +1833,8 @@ public final class DeviceMonitorActivity extends BaseActivity {
         thermalChart.setChartData(getString(R.string.device_monitor_thermal_chart_title),
                 new String[]{getString(R.string.device_monitor_thermal_chart_series)},
                 thermalValues, getString(R.string.device_monitor_thermal_level_unit), times, firstTime, now);
-        renderCpuCoreTiles(now);\n    }
+        renderCpuCoreTiles(now);
+    }
 
     private String formatBytes(long bytes) {
         return getString(R.string.device_monitor_memory_value, formatMegabytes(bytes / (1024f * 1024f)));
