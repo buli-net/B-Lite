@@ -28,57 +28,52 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"
-                android:orientation="vertical"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false"
                 android:padding="14dp">
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:baselineAligned="false">
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    android:orientation="vertical"
+                    android:layout_weight="1">
+                    <TextView
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_weight="1">
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/device_monitor_live_information"
-                            android:textColor="?android:attr/textColorPrimary"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            android:maxLines="2"/>
-                        <TextView
-                            android:id="@+id/deviceMonitorUpdatedAt"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/device_monitor_waiting_for_sample"
-                            android:textColor="?android:attr/textColorSecondary"
-                            android:textSize="11sp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="12dp"
-                        android:layout_height="1dp"/>
-                    <LinearLayout
-                        android:layout_width="132dp"
+                        android:text="@string/device_monitor_live_information"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:maxLines="2"/>
+                    <TextView
+                        android:id="@+id/deviceMonitorUpdatedAt"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical">
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/device_monitor_chart_time_range_label"
-                            android:textColor="?android:attr/textColorSecondary"
-                            android:textSize="11sp"
-                            android:gravity="end"/>
-                        <Spinner
-                            android:id="@+id/deviceMonitorChartTimeRange"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:entries="@array/sync_chart_time_ranges"
-                            android:spinnerMode="dropdown"/>
-                    </LinearLayout>
+                        android:layout_marginTop="4dp"
+                        android:text="@string/device_monitor_waiting_for_sample"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="11sp"/>
+                </LinearLayout>
+                <View
+                    android:layout_width="12dp"
+                    android:layout_height="1dp"/>
+                <LinearLayout
+                    android:layout_width="132dp"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/device_monitor_chart_time_range_label"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="11sp"
+                        android:gravity="end"/>
+                    <Spinner
+                        android:id="@+id/deviceMonitorChartTimeRange"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:entries="@array/sync_chart_time_ranges"
+                        android:spinnerMode="dropdown"/>
                 </LinearLayout>
             </LinearLayout>
             <LinearLayout
