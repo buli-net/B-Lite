@@ -491,51 +491,147 @@
                     android:textSize="18sp"
                     android:textStyle="bold"
                 />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="9dp"
-                    android:text="@string/device_monitor_storage_used_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorStorageUsed"
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
-                    android:textStyle="bold"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                >
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                    >
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/device_monitor_storage_used_label"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="12sp"
+                        />
+                        <TextView
+                            android:id="@+id/deviceMonitorStorageUsed"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/device_monitor_unavailable"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textSize="24sp"
+                            android:textStyle="bold"
+                        />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:background="?android:attr/listDivider"
+                    />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                    >
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/device_monitor_memory_usage_percent_label"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="12sp"
+                        />
+                        <TextView
+                            android:id="@+id/deviceMonitorStorageUsagePercent"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/device_monitor_unavailable"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textSize="24sp"
+                            android:textStyle="bold"
+                        />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <wallet.ui.chart.TimeSeriesChartView
+                    android:id="@+id/deviceMonitorStorageChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="180dp"
+                    android:layout_marginTop="8dp"
                 />
-                <TextView
-                    android:layout_width="wrap_content"
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="7dp"
-                    android:text="@string/device_monitor_storage_available_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorStorageAvailable"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                >
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                    >
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/device_monitor_storage_available_label"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="12sp"
+                        />
+                        <TextView
+                            android:id="@+id/deviceMonitorStorageAvailable"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/device_monitor_unavailable"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                        />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:background="?android:attr/listDivider"
+                    />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                    >
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/device_monitor_storage_total_label"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="12sp"
+                        />
+                        <TextView
+                            android:id="@+id/deviceMonitorStorageTotal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/device_monitor_unavailable"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                        />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
-                />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/device_monitor_storage_total_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorStorageTotal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:background="?android:attr/listDivider"
                 />
                 <TextView
                     android:layout_width="wrap_content"
@@ -554,6 +650,13 @@
                     android:text="@string/device_monitor_unavailable"
                     android:textColor="?android:attr/textColorPrimary"
                     android:textIsSelectable="true"
+                />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:background="?android:attr/listDivider"
                 />
                 <TextView
                     android:layout_width="wrap_content"
@@ -575,67 +678,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/device_monitor_app_storage_data_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorAppStorageData"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
-                />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/device_monitor_app_storage_cache_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorAppStorageCache"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
-                />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/device_monitor_app_storage_apk_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorAppStorageApks"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
-                />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/device_monitor_app_storage_external_label"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
-                />
-                <TextView
-                    android:id="@+id/deviceMonitorAppStorageExternal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/device_monitor_unavailable"
-                    android:textColor="?android:attr/textColorPrimary"
-                />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
+                    android:layout_marginTop="9dp"
                     android:text="@string/device_monitor_app_storage_total_label"
                     android:textColor="?android:attr/textColorSecondary"
                     android:textSize="12sp"
@@ -644,21 +687,113 @@
                     android:id="@+id/deviceMonitorAppStorageTotal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:text="@string/device_monitor_unavailable"
                     android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="18sp"
                     android:textStyle="bold"
-                />
-                <wallet.ui.chart.TimeSeriesChartView
-                    android:id="@+id/deviceMonitorStorageChart"
-                    android:layout_width="match_parent"
-                    android:layout_height="196dp"
-                    android:layout_marginTop="12dp"
                 />
                 <wallet.ui.chart.TimeSeriesChartView
                     android:id="@+id/deviceMonitorAppStorageChart"
                     android:layout_width="match_parent"
-                    android:layout_height="196dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="170dp"
+                    android:layout_marginTop="3dp"
+                />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/device_monitor_app_storage_data_label"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp"
+                />
+                <TextView
+                    android:id="@+id/deviceMonitorAppStorageData"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/device_monitor_unavailable"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textStyle="bold"
+                />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                >
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingEnd="10dp"
+                    >
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/device_monitor_app_storage_cache_label"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="12sp"
+                        />
+                        <TextView
+                            android:id="@+id/deviceMonitorAppStorageCache"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/device_monitor_unavailable"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textStyle="bold"
+                        />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="34dp"
+                        android:background="?android:attr/listDivider"
+                    />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingStart="10dp"
+                    >
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/device_monitor_app_storage_apk_label"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="12sp"
+                        />
+                        <TextView
+                            android:id="@+id/deviceMonitorAppStorageApks"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/device_monitor_unavailable"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textStyle="bold"
+                        />
+                    </LinearLayout>
+                </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/device_monitor_app_storage_external_label"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp"
+                />
+                <TextView
+                    android:id="@+id/deviceMonitorAppStorageExternal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/device_monitor_unavailable"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textStyle="bold"
                 />
             </LinearLayout>
 
