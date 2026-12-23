@@ -182,6 +182,7 @@
     <string name="sync_chain_hash_label">Hash tip của chuỗi tốt nhất</string>
     <string name="sync_chain_technical_details">Chain work: %1$s\nPhiên bản header: %2$d\nNonce: %3$d\nMục tiêu độ khó: %4$s</string>
     <string name="sync_chain_technical_title">Dữ liệu kỹ thuật của chuỗi</string>
+    <string name="sync_merkle_root_label">Merkle root:</string>
     <string name="sync_disabled">đã tắt</string>
     <string name="sync_download_peer_details">%1$s  •  chiều cao %2$d</string>
     <string name="sync_download_peer_value">Peer đang tải block hiện tại: %1$s</string>
