@@ -218,6 +218,7 @@
     <string name="sync_chain_hash_label">Best chain tip hash</string>
     <string name="sync_chain_technical_details">Chain work: %1$s\nHeader version: %2$d\nNonce: %3$d\nDifficulty target: %4$s</string>
     <string name="sync_chain_technical_title">Chain technical data</string>
+    <string name="sync_merkle_root_label">Merkle root:</string>
     <string name="sync_disabled">disabled</string>
     <string name="sync_download_peer_details">%1$s  •  height %2$d</string>
     <string name="sync_download_peer_value">Current block download peer: %1$s</string>
