@@ -195,7 +195,6 @@
     <string name="sync_performance_title">Hiệu suất đồng bộ</string>
     <string name="sync_last_block_time_label">Thời gian block của chuỗi tốt nhất</string>
     <string name="sync_live_note">Chế độ trực tuyến • tự động cập nhật khi có block Bitcoin mới.</string>
-    <string name="sync_merkle_root_label">Merkle root: </string>
     <string name="sync_network_block_label">Block của mạng</string>
     <string name="sync_network_state_title">Mạng &amp; engine</string>
     <string name="sync_no">Không</string>
