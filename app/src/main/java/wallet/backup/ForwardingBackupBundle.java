@@ -16,9 +16,10 @@ import wallet.ui.LocalizedErrors;
 import wallet.contacts.AddressBookStore;
 import wallet.games.ArcadeGameDataStore;
 import wallet.notepad.NotepadBackupStore;
+import wallet.offline.BluetoothSupport;
+import wallet.settings.AppUpdateChecker;
 import wallet.tools.ExpenseDatabase;
 import wallet.watchonly.AccountXpubStore;
-import wallet.settings.AppUpdateChecker;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -332,9 +333,19 @@ public final class ForwardingBackupBundle {
                         ForwardingBackupBundle::isImportedMetadataKey, true);
             }
             if (selected.requestMetadata && categories.has("requestMetadata")) {
+                JSONObject requestMetadata = categories.getJSONObject("requestMetadata");
                 restoreFilteredPreferences(context, networkPrefsName("wallet_selection", network),
-                        categories.getJSONObject("requestMetadata").getJSONObject("values"),
+                        requestMetadata.getJSONObject("values"),
                         ForwardingBackupBundle::isRequestMetadataKey, true);
+                // Bluetooth merchant details and the Request screen's receive-payment
+                // checkbox belong to the same optional Request data category. Restoring
+                // this preference does not start the receiver service; it is considered
+                // when the user next opens the Request screen.
+                if (requestMetadata.has("bluetoothSettings")) {
+                    restoreFilteredPreferences(context, BluetoothSupport.PREFS,
+                            requestMetadata.getJSONObject("bluetoothSettings").getJSONObject("values"),
+                            ForwardingBackupBundle::isBluetoothRequestSettingKey, true);
+                }
             }
             if (selected.watchOnlyAccounts && categories.has("watchOnlyAccounts")) {
                 AccountXpubStore.restoreBackupSnapshots(context,
@@ -445,9 +456,12 @@ public final class ForwardingBackupBundle {
                     ForwardingBackupBundle::isImportedMetadataKey));
         }
         if (options.requestMetadata) {
-            categories.put("requestMetadata", createPreferencesSnapshot(context,
+            JSONObject requestMetadata = createPreferencesSnapshot(context,
                     networkPrefsName("wallet_selection", network),
-                    ForwardingBackupBundle::isRequestMetadataKey));
+                    ForwardingBackupBundle::isRequestMetadataKey);
+            requestMetadata.put("bluetoothSettings", createPreferencesSnapshot(context,
+                    BluetoothSupport.PREFS, ForwardingBackupBundle::isBluetoothRequestSettingKey));
+            categories.put("requestMetadata", requestMetadata);
         }
         if (options.watchOnlyAccounts) {
             categories.put("watchOnlyAccounts", AccountXpubStore.createBackupSnapshots(context));
@@ -963,6 +977,12 @@ public final class ForwardingBackupBundle {
         return false;
     }
 
+    private static boolean isBluetoothRequestSettingKey(String key) {
+        return BluetoothSupport.KEY_OWN_NAME.equals(key)
+                || BluetoothSupport.KEY_BLUETOOTH_ADDRESS.equals(key)
+                || BluetoothSupport.KEY_ACCEPT_PAYMENTS.equals(key);
+    }
+
     private static void validateAppDataSnapshot(JSONObject snapshot) throws IOException, JSONException {
         String network = snapshot.optString("network", "");
         int formatVersion = snapshot.optInt("formatVersion", -1);
@@ -1053,6 +1073,12 @@ public final class ForwardingBackupBundle {
                     break;
                 }
                 validateValues(values, filter);
+                if ("requestMetadata".equals(key) && category.has("bluetoothSettings")) {
+                    JSONObject bluetoothValues = category.getJSONObject("bluetoothSettings")
+                            .getJSONObject("values");
+                    validateValues(bluetoothValues, ForwardingBackupBundle::isBluetoothRequestSettingKey);
+                    validateBluetoothRequestSettingsValues(bluetoothValues);
+                }
                 if ("contacts".equals(key) && category.has("avatars")) {
                     validateContactAvatars(category.getJSONObject("avatars"));
                 }
@@ -1068,6 +1094,32 @@ public final class ForwardingBackupBundle {
                 || "trusted_peer_only_signet".equals(key)
                 || "max_peer_connections_mainnet".equals(key)
                 || "max_peer_connections_signet".equals(key);
+    }
+
+    private static void validateBluetoothRequestSettingsValues(JSONObject values)
+            throws IOException, JSONException {
+        if (values.has(BluetoothSupport.KEY_OWN_NAME)) {
+            Object value = decodeValue(values.getJSONObject(BluetoothSupport.KEY_OWN_NAME));
+            if (!(value instanceof String) || ((String) value).length() > 32) {
+                throw new LocalizedErrors.IOException(R.string.backup_archive_invalid);
+            }
+        }
+        if (values.has(BluetoothSupport.KEY_BLUETOOTH_ADDRESS)) {
+            Object value = decodeValue(values.getJSONObject(BluetoothSupport.KEY_BLUETOOTH_ADDRESS));
+            if (!(value instanceof String)) {
+                throw new LocalizedErrors.IOException(R.string.backup_archive_invalid);
+            }
+            String address = (String) value;
+            if (!address.isEmpty() && !address.equals(BluetoothSupport.normalizeMac(address))) {
+                throw new LocalizedErrors.IOException(R.string.backup_archive_invalid);
+            }
+        }
+        if (values.has(BluetoothSupport.KEY_ACCEPT_PAYMENTS)) {
+            Object value = decodeValue(values.getJSONObject(BluetoothSupport.KEY_ACCEPT_PAYMENTS));
+            if (!(value instanceof Boolean)) {
+                throw new LocalizedErrors.IOException(R.string.backup_archive_invalid);
+            }
+        }
     }
 
     private static void validateNetworkSettingsValues(JSONObject values)
