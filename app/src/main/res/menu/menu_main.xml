@@ -7,30 +7,30 @@
         android:id="@+id/menuScan"
         android:title="@string/menu_scan"
         android:icon="@drawable/ic_toolbar_scan_24dp"
-        app:showAsAction="always"
+        app:showAsAction="ifRoom|withText"
      />
     <item
         android:id="@+id/menuSend"
         android:title="@string/menu_send"
         android:icon="@drawable/ic_toolbar_send_24dp"
-        app:showAsAction="ifRoom"
+        app:showAsAction="ifRoom|withText"
      />
     <item
         android:id="@+id/menuRequestCoins"
         android:title="@string/request_coins_title"
         android:icon="@drawable/ic_menu_request_legacy_24dp"
-        app:showAsAction="ifRoom"
+        app:showAsAction="ifRoom|withText"
      />
     <item
         android:id="@+id/menuAddressBook"
         android:title="@string/menu_address_book"
         android:icon="@drawable/ic_menu_contacts_24dp"
-        app:showAsAction="never"
+        app:showAsAction="ifRoom|withText"
      />
     <item
         android:title="@string/menu_wallet_tools"
         android:icon="@drawable/ic_menu_tools_24dp"
-        app:showAsAction="never"
+        app:showAsAction="ifRoom|withText"
     >
         <menu>
             <item
@@ -64,7 +64,7 @@
         android:id="@+id/menuUtilities"
         android:title="@string/menu_utilities"
         android:icon="@drawable/ic_menu_utilities_24dp"
-        app:showAsAction="never"
+        app:showAsAction="ifRoom|withText"
     >
         <menu>
             <item
@@ -163,7 +163,7 @@
         android:id="@+id/menuSettings"
         android:title="@string/menu_settings"
         android:icon="@drawable/ic_menu_settings_24dp"
-        app:showAsAction="never"
+        app:showAsAction="ifRoom|withText"
     >
         <menu>
             <item
@@ -212,11 +212,12 @@
         android:id="@+id/menuReportIssue"
         android:title="@string/menu_report_issue"
         android:icon="@drawable/ic_menu_report_issue_24dp"
-        app:showAsAction="never" />
+        app:showAsAction="ifRoom|withText"
+    />
     <item
         android:id="@+id/menuAbout"
         android:title="@string/menu_about"
         android:icon="@drawable/ic_menu_about_24dp"
-        app:showAsAction="never"
+        app:showAsAction="ifRoom|withText"
      />
 </menu>
