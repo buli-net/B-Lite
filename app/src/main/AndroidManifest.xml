@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.NFC" />
+
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+
+    <uses-feature
+        android:name="android.hardware.nfc.hce"
+        android:required="false" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+        android:name="wallet.report.ReportApplication"
+        android:largeHeap="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/app_icon"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/AppTheme">
+
+        <!-- Portrait-only layouts are intentional until responsive landscape layouts are implemented. -->
+        <receiver
+            android:name="wallet.widget.BalanceWidgetProvider"
+            android:enabled="true"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_balance_info" />
+        </receiver>
+
+        <service
+            android:name="wallet.offline.AcceptBluetoothService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <activity
+            android:name="wallet.settings.BluetoothMerchantSettingsActivity"
+            android:exported="false" />
+
+        <service
+            android:name="wallet.browser.BrowserPlaybackService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <activity
+            android:name="wallet.backup.BackupRecoveryActivity" />
+
+        <activity
+            android:name="wallet.backup.BackupActivity" />
+
+        <activity
+            android:name="wallet.backup.RestoreActivity" />
+
+        <activity
+            android:name="wallet.security.SecurityActivity" />
+
+        <activity
+            android:name="wallet.security.SignVerifyMessageActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.contacts.AddressBookActivity" />
+
+        <activity
+            android:name="wallet.contacts.AddressBookDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.importwallet.WalletImportWifActivity" />
+
+        <activity
+            android:name="wallet.watchonly.WatchOnlyWalletActivity" />
+
+        <activity
+            android:name="wallet.paperwallet.PaperWalletActivity" />
+
+        <activity
+            android:name="wallet.send.CoinControlActivity" />
+
+        <activity
+            android:name="wallet.about.AboutActivity" />
+
+        <activity
+            android:name="wallet.report.ReportIssueActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.settings.CurrencyUnitActivity" />
+
+        <activity
+            android:name="wallet.settings.AppUpdateActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.main.MainActivity"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/app_shortcuts" />
+        </activity>
+
+        <activity
+            android:name="wallet.tools.CalculatorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.tools.ExpenseManagerActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.notepad.NotepadActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.notepad.NoteEditorActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.games.TetrisActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.games.SnakeActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.browser.BrowserActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.browser.BrowserDownloadsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.browser.BrowserHistoryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.browser.BrowserSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.forwarding.ForwardingServiceActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.forwarding.ForwardingTransactionDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.network.NetworkActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.qr.QrHistoryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.qr.QrScanActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.qr.QrGenerateActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.nfc.NfcCopyActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.nfc.NfcReaderActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.nfc.NfcSecurityActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.nfc.NfcWriteActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.request.RequestCoinsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.send.SendActivity"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bitcoin" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:mimeType="application/bitcoin-paymentrequest" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/bitcoin-paymentrequest" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/bitcoin-paymentrequest" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="bitcoin" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/bitcoin-paymentrequest" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.nfc.action.TECH_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.nfc.action.TECH_DISCOVERED"
+                android:resource="@xml/nfc_tech_filter" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/html" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/html" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="wallet.sync.SyncActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.device.DeviceMonitorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="wallet.transaction.TransactionDetailActivity"
+            android:exported="false" />
+
+        <service
+            android:name="wallet.sync.BitcoinSyncService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="wallet.nfc.PaymentRequestHceService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/nfc_payment_request_service" />
+        </service>
+
+        <receiver
+            android:name="wallet.sync.BitcoinSyncBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.qrfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/qr_file_paths" />
+        </provider>
+    </application>
+</manifest>
