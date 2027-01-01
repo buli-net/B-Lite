@@ -17,11 +17,12 @@ public final class WifCodec {
             throw new LocalizedErrors.IllegalArgumentException(R.string.error_wif_network_mismatch);
         }
         try {
-            // Parse/validate WIF through bitcoinj without NetworkParameters.of(network):
-            // bitcoinj 0.17.1 does not register Signet in Networks, although Signet uses test-network WIF prefix 239.
-            DumpedPrivateKey decoded = DumpedPrivateKey.fromBase58((org.bitcoinj.base.Network) null, wif);
-            // Compare the resolved prefix, not NetworkParameters.of(SIGNET): bitcoinj 0.17.1
-            // resolves the shared test-family WIF prefix to Testnet because Signet is not registered.
+            // Validate against the selected network directly. Passing null makes bitcoinj
+            // search only its custom Networks registry, which does not include the built-in
+            // Bitcoin networks and therefore rejects valid Mainnet WIF values.
+            // NetworkParameters.of() supports Signet in bitcoinj 0.17.1, and Signet uses
+            // the same WIF version byte as Testnet while still being checked as Signet here.
+            DumpedPrivateKey decoded = DumpedPrivateKey.fromBase58(parameters.network(), wif);
             int decodedHeader = NetworkParameters.of(decoded.network()).getDumpedPrivateKeyHeader();
             if (decodedHeader != parameters.getDumpedPrivateKeyHeader()) {
                 throw new LocalizedErrors.IllegalArgumentException(R.string.error_wif_network_mismatch);
@@ -29,6 +30,8 @@ public final class WifCodec {
             return toHex(decoded.getKey().getPrivKeyBytes());
         } catch (LocalizedErrors.IllegalArgumentException error) {
             throw error;
+        } catch (AddressFormatException.WrongNetwork error) {
+            throw new LocalizedErrors.IllegalArgumentException(R.string.error_wif_network_mismatch);
         } catch (AddressFormatException error) {
             throw new LocalizedErrors.IllegalArgumentException(R.string.error_wif_invalid);
         }
