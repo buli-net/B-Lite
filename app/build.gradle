@@ -64,6 +64,9 @@ dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.20'
     implementation 'uk.uuid.slf4j:slf4j-android:2.0.20-0'
 
+    // JUnit 4 is required by WalletCryptoRegressionTest and other local JVM tests.
+    testImplementation 'junit:junit:4.13.2'
+
     // Use a JVM-native SLF4J provider for local unit tests. The Android
     // provider above remains packaged in the application as before.
     testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.20'
