@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Calculator: recurring-payment frequency and schedule table selections. -->
+    <string-array name="calculator_frequency_options">
+        <item>@string/calculator_frequency_choose</item>
+        <item>@string/calculator_frequency_yearly</item>
+        <item>@string/calculator_frequency_quarterly</item>
+        <item>@string/calculator_frequency_monthly</item>
+        <item>@string/calculator_frequency_daily</item>
+    </string-array>
+
+    <string-array name="calculator_table_options">
+        <item>@string/calculator_table_choose</item>
+        <item>@string/calculator_table_monthly</item>
+        <item>@string/calculator_table_yearly</item>
+    </string-array>
+
+</resources>
