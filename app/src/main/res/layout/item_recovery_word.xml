@@ -28,6 +28,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:paddingStart="6dp"
+        android:paddingEnd="6dp"
         android:textColor="?android:attr/textColorPrimary"
         android:textIsSelectable="true"
         android:textSize="15sp"
